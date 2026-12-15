@@ -35,6 +35,8 @@ from src.storage import (
     save_payments,
     DATABASE_PATH
 )
+from src.request_reader import read_all_requests
+from src.requester import identify_requester
 
 READERS = {
     ".xml": read_xml,
@@ -1482,6 +1484,121 @@ def build_payment_database():
     print(f"Saved payments: {total}")
     print(f"Database size: {size_mb:.2f} MB")
 
+def test_request_reader():
+
+    requests = list(read_all_requests())
+
+    channels = Counter()
+    request_ids = Counter()
+    empty_texts = 0
+
+    for request in requests:
+
+        channels[request["channel"]] += 1
+
+        request_ids[request["request_id"]] += 1
+
+        if not request["text"].strip():
+
+            empty_texts += 1
+
+    duplicate_ids = sum(
+        count - 1
+        for count in request_ids.values()
+        if count > 1
+    )
+
+    print("\nREQUEST READING")
+    print("=" * 60)
+
+    print(f"Total requests: {len(requests)}")
+    print(f"Unique IDs: {len(request_ids)}")
+    print(f"Duplicate IDs: {duplicate_ids}")
+    print(f"Empty messages: {empty_texts}")
+
+    print("\nREQUEST CHANNELS")
+    print("-" * 60)
+
+    for channel, count in channels.most_common():
+
+        print(f"{channel}: {count}")    
+
+def test_requester_identification():
+
+    references = load_references()
+
+    statuses = Counter()
+    areas = Counter()
+    methods = Counter()
+    issues = Counter()
+
+    identified_requesters = set()
+
+    total = 0
+
+    for request in read_all_requests():
+
+        total += 1
+
+        identified = identify_requester(
+            request,
+            references
+        )
+
+        status = identified[
+            "identification_status"
+        ]
+
+        statuses[status] += 1
+
+        methods[
+            identified["identification_method"]
+        ] += 1
+
+        issues.update(
+            identified["identification_issues"]
+        )
+
+        if status == "identified":
+
+            areas[
+                identified["official_area"]
+            ] += 1
+
+            identified_requesters.add(
+                identified["official_email"]
+            )
+
+    print("\nREQUESTER IDENTIFICATION")
+    print("=" * 60)
+
+    print(f"Total requests: {total}")
+
+    print(
+        f"Unique identified requesters: "
+        f"{len(identified_requesters)}"
+    )
+
+    summaries = {
+        "IDENTIFICATION STATUS": statuses,
+        "IDENTIFICATION METHODS": methods,
+        "REQUESTER AREAS": areas,
+        "IDENTIFICATION ISSUES": issues
+    }
+
+    for title, counts in summaries.items():
+
+        print(f"\n{title}")
+        print("-" * 60)
+
+        if not counts:
+
+            print("None")
+
+        for key, count in counts.most_common():
+
+            print(f"{key}: {count}")
+
 def main():
 
     files = find_files(RECEIPTS_DIR)
@@ -1570,4 +1687,4 @@ def main():
 
 
 if __name__ == "__main__":
-    build_payment_database()
+    test_requester_identification()
