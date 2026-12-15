@@ -1,94 +1,89 @@
 from collections import Counter
 
 from src.readers import (
+    RECEIPTS_DIR,
     find_files,
-    read_txt,
-    decode_txt,
-    RECEIPTS_DIR
+    read_xlsx
 )
 
 
 def main():
+
     files = [
-        file for file in find_files(RECEIPTS_DIR)
-        if file.suffix.lower() == ".txt"
+        file
+        for file in find_files(RECEIPTS_DIR)
+        if file.suffix.lower() == ".xlsx"
     ]
 
     records = []
 
-    print("\nFILE COUNT DIFFERENCES")
-    print("-" * 60)
-
     for file in files:
-        file_records = read_txt(file)
-        records.extend(file_records)
 
-        try:
-            text = file.read_bytes().decode("utf-8")
-        except UnicodeDecodeError:
-            text = file.read_bytes().decode("latin-1")
+        records.extend(read_xlsx(file))
 
-        lines = [
-            line for line in text.splitlines()
-            if line.strip()
-        ]
+    status_counts = Counter(
+        record["status"]
+        for record in records
+    )
 
-        has_header = bool(
-            lines and
-            lines[0].lower().startswith("protocolo;")
-        )
+    classification_counts = Counter(
+        record["classification"]
+        for record in records
+    )
 
-        expected = len(lines) - int(has_header)
-        extracted = len(file_records)
+    missing_fields_counts = Counter(
+        field
+        for record in records
+        for field in record["missing_fields"]
+    )
 
-        if expected != extracted:
-            print(f"\nFile: {file.name}")
-            print(f"Expected: {expected}")
-            print(f"Extracted: {extracted}")
-            print(f"Difference: {extracted - expected}")
+    rejection_counts = Counter(
+        record["error"]
+        for record in records
+        if record["status"] == "rejected"
+    )
 
-    print("\nTXT EXTRACTION SUMMARY")
+    print("\nXLSX EXTRACTION SUMMARY")
     print("-" * 60)
 
     print(f"Files: {len(files)}")
     print(f"Total records: {len(records)}")
 
-    status = Counter(
-        record["status"]
-        for record in records
-    )
+    for status in [
+        "original",
+        "recovered",
+        "metadata",
+        "rejected"
+    ]:
 
-    for name, count in status.items():
-        print(f"{name}: {count}")
+        print(f"{status}: {status_counts[status]}")
 
-    print("\nSTATUS BY LAYOUT")
+    print("\nRECORD CLASSIFICATION")
     print("-" * 60)
 
-    layout_status = Counter(
-        (record["layout"], record["status"])
-        for record in records
-    )
+    for classification, count in classification_counts.most_common():
 
-    for (layout, status), count in sorted(
-        layout_status.items()
-    ):
-        print(f"{layout} | {status}: {count}")
+        print(f"{classification}: {count}")
 
-    print("\nDELIMITER RECOVERY FAILURES")
+    print("\nMISSING FIELDS")
     print("-" * 60)
 
-    failures = [
-        record for record in records
-        if record["error"] ==
-        "No unambiguous delimiter recovery"
-    ]
+    for field, count in missing_fields_counts.most_common():
 
-    print(f"Total failures: {len(failures)}")
+        print(f"{field}: {count}")
 
-    for record in failures[:20]:
-        print(f"\nFile: {record['source_file']}")
-        print(f"Line: {record['record_index']}")
-        print(f"Content: {record['raw_data']}")
+    print("\nREJECTION REASONS")
+    print("-" * 60)
+
+    if rejection_counts:
+
+        for reason, count in rejection_counts.most_common():
+
+            print(f"{reason}: {count}")
+
+    else:
+
+        print("No rejected records")
 
 
 if __name__ == "__main__":

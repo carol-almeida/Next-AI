@@ -1,7 +1,7 @@
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
-
+import pandas as pd
 
 # Project Directory
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -496,5 +496,200 @@ def read_txt(file: Path) -> list[dict]:
             record["error"] = str(error)
 
         records.append(record)
+
+    return records
+
+XLSX_HEADER_MAP = {
+    "protocolo": "protocolo",
+    "id": "protocolo",
+
+    "data": "data",
+    "dt. pagamento": "data",
+    "data_pgto": "data",
+
+    "valor": "valor",
+    "valor (r$)": "valor",
+    "vlr": "valor",
+
+    "favorecido": "favorecido",
+    "fornecedor": "favorecido",
+    "razao_social": "favorecido",
+
+    "cnpj": "cnpj",
+    "cnpj/cpf": "cnpj",
+
+    "centro de custo": "centro_custo",
+    "c. custo": "centro_custo",
+    "cc": "centro_custo",
+
+    "forma": "forma",
+    "meio de pagamento": "forma",
+    "tipo": "forma",
+
+    "conta destino": "conta_destino",
+    "dados bancários": "conta_destino",
+    "destino": "conta_destino",
+
+    "via": "via",
+    "emissão": "via"
+}
+
+XLSX_EXPECTED_FIELDS = set(XLSX_HEADER_MAP.values())
+
+
+def is_empty_xlsx(value) -> bool:
+    return pd.isna(value) or not str(value).strip()
+
+
+def map_xlsx_header(values: list) -> list | None:
+
+    mapped = [
+        XLSX_HEADER_MAP.get(str(value).strip().lower())
+        for value in values
+    ]
+
+    if (
+        len(mapped) == 9
+        and set(mapped) == XLSX_EXPECTED_FIELDS
+    ):
+        return mapped
+
+    return None
+
+
+def find_xlsx_header(df: pd.DataFrame) -> tuple:
+
+    for index, row in df.iterrows():
+
+        mapped = map_xlsx_header(row.tolist())
+
+        if mapped is not None:
+            return index, mapped
+
+    return None, None
+
+
+def read_xlsx(file: Path) -> list[dict]:
+
+    records = []
+
+    with pd.ExcelFile(file, engine="openpyxl") as workbook:
+
+        for sheet in workbook.sheet_names:
+
+            df = pd.read_excel(
+                workbook,
+                sheet_name=sheet,
+                header=None,
+                dtype=object,
+                keep_default_na=False
+            )
+
+            is_auxiliary = sheet.strip().lower() == "aux"
+
+            header_index = None
+            field_order = None
+
+            if not is_auxiliary:
+
+                header_index, field_order = find_xlsx_header(df)
+
+            for index, row in df.iterrows():
+
+                values = row.tolist()
+
+                if all(is_empty_xlsx(value) for value in values):
+                    continue
+
+                record = {
+                    "source_file": str(file.relative_to(RAW_DIR)),
+                    "source_sheet": sheet,
+                    "record_index": index + 1,
+                    "layout": "xlsx",
+                    "status": "original",
+                    "corrections": 0,
+                    "error": None,
+                    "classification": None,
+                    "missing_fields": [],
+                    "raw_data": values,
+                    "data": None
+                }
+
+                if is_auxiliary:
+
+                    record["status"] = "metadata"
+                    record["classification"] = "auxiliary"
+
+                    record["data"] = {
+                        "field": values[0],
+                        "value": values[1]
+                    }
+
+                elif header_index is None:
+
+                    record["status"] = "rejected"
+                    record["classification"] = "unknown_layout"
+                    record["error"] = "Header not identified"
+
+                elif index < header_index:
+
+                    record["status"] = "metadata"
+                    record["classification"] = "initial_metadata"
+                    record["data"] = values
+
+                elif index == header_index:
+
+                    record["status"] = "metadata"
+                    record["classification"] = "header"
+                    record["data"] = values
+
+                elif map_xlsx_header(values) is not None:
+
+                    field_order = map_xlsx_header(values)
+
+                    record["status"] = "metadata"
+                    record["classification"] = "repeated_header"
+                    record["data"] = values
+
+                elif str(values[0]).strip().upper() == "TOTAL":
+
+                    record["status"] = "metadata"
+                    record["classification"] = "control_footer"
+                    record["data"] = values
+
+                else:
+
+                    data = {
+                        field: (
+                            None if is_empty_xlsx(value)
+                            else value
+                        )
+                        for field, value in zip(
+                            field_order, values
+                        )
+                    }
+
+                    missing_fields = [
+                        field
+                        for field, value in data.items()
+                        if value is None
+                    ]
+
+                    record["data"] = data
+                    record["missing_fields"] = missing_fields
+
+                    if "protocolo" in missing_fields:
+
+                        record["classification"] = "missing_protocol"
+
+                    elif missing_fields:
+
+                        record["classification"] = "incomplete"
+
+                    else:
+
+                        record["classification"] = "complete"
+
+                records.append(record)
 
     return records
