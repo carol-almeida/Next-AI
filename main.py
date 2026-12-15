@@ -22,7 +22,19 @@ from src.readers import (
     read_xlsx
 )
 from openpyxl import load_workbook
-
+from src.references import load_references
+from src.validator import validate_record
+from src.enrichment import (
+    recover_supplier,
+    recover_cost_center,
+    enrich_record
+)
+from collections import defaultdict
+from src.consolidator import consolidate_payments
+from src.storage import (
+    save_payments,
+    DATABASE_PATH
+)
 
 READERS = {
     ".xml": read_xml,
@@ -840,6 +852,636 @@ def test_integrated_normalizer():
 
             print(f"{key}: {count}")        
 
+def test_references():
+
+    references = load_references()
+
+    print("\nREFERENCE DATA")
+    print("=" * 60)
+
+    for name, index in references.items():
+
+        total_records = sum(
+            len(records)
+            for records in index.values()
+        )
+
+        ambiguous_keys = sum(
+            len(records) > 1
+            for records in index.values()
+        )
+
+        print(f"\n{name.upper()}")
+        print("-" * 60)
+
+        print(f"Records: {total_records}")
+        print(f"Unique keys: {len(index)}")
+        print(f"Ambiguous keys: {ambiguous_keys}")       
+
+def test_validator():
+
+    references = load_references()
+
+    validation_counts = Counter()
+    issue_counts = Counter()
+    severity_counts = Counter()
+    issue_examples = {}
+
+    total = 0
+
+    for file in find_files(RECEIPTS_DIR):
+
+        extension = file.suffix.lower()
+        reader = READERS[extension]
+
+        for record in reader(file):
+
+            if record["status"] not in {
+                "original", "recovered"
+            }:
+                continue
+
+            record["source_format"] = extension[1:]
+
+            normalized = normalize_record(record)
+
+            validated = validate_record(
+                normalized,
+                references
+            )
+
+            total += 1
+
+            validation_counts[
+                validated["validation_status"]
+            ] += 1
+
+            for issue in validated[
+                "validation_issues"
+            ]:
+
+                field = issue["field"]
+                code = issue["code"]
+
+                key = f"{field} / {code}"
+
+                issue_counts[key] += 1
+
+                severity_counts[
+                    issue["severity"]
+                ] += 1
+
+                examples = issue_examples.setdefault(
+                    key, set()
+                )
+
+                if len(examples) < 3:
+
+                    examples.add(
+                        repr(
+                            validated["raw_data"].get(
+                                field
+                            )
+                        )
+                    )
+
+    print("\nPAYMENT VALIDATION")
+    print("=" * 60)
+
+    print(f"Payment candidates: {total}")
+
+    print("\nVALIDATION STATUS")
+    print("-" * 60)
+
+    for status, count in validation_counts.most_common():
+
+        print(f"{status}: {count}")
+
+    print("\nISSUE SEVERITY")
+    print("-" * 60)
+
+    for severity, count in severity_counts.most_common():
+
+        print(f"{severity}: {count}")
+
+    print("\nVALIDATION ISSUES")
+    print("-" * 60)
+
+    for issue, count in issue_counts.most_common():
+
+        print(f"\n{issue}: {count}")
+
+        print(
+            f"Examples: "
+            f"{sorted(issue_examples[issue])}"
+        )             
+
+def test_enrichment():
+
+    references = load_references()
+
+    supplier_counts = Counter()
+    recovery_counts = Counter()
+    cost_center_counts = Counter()
+
+    total = 0
+
+    for file in find_files(RECEIPTS_DIR):
+
+        extension = file.suffix.lower()
+        reader = READERS[extension]
+
+        for record in reader(file):
+
+            if record["status"] not in {
+                "original", "recovered"
+            }:
+                continue
+
+            total += 1
+
+            record["source_format"] = extension[1:]
+
+            normalized = normalize_record(record)
+
+            supplier_result = recover_supplier(
+                normalized,
+                references
+            )
+
+            status = supplier_result["status"]
+
+            supplier_counts[status] += 1
+
+            for field in supplier_result["changes"]:
+
+                recovery_counts[
+                    f"{field} / {status}"
+                ] += 1
+
+            supplier = None
+
+            if status in {"confirmed", "recovered"}:
+
+                supplier = supplier_result["supplier"]
+
+            cost_center_result = recover_cost_center(
+                normalized,
+                references,
+                supplier
+            )
+
+            if cost_center_result is not None:
+
+                cost_center_counts[
+                    cost_center_result["reason"]
+                ] += 1
+
+    print("\nDATA ENRICHMENT")
+    print("=" * 60)
+
+    print(f"Payment candidates: {total}")
+
+    summaries = {
+        "SUPPLIER IDENTIFICATION": supplier_counts,
+        "SUPPLIER RECOVERY": recovery_counts,
+        "COST CENTER RECOVERY": cost_center_counts
+    }
+
+    for title, counts in summaries.items():
+
+        print(f"\n{title}")
+        print("-" * 60)
+
+        for key, count in counts.most_common():
+
+            print(f"{key}: {count}")
+
+def test_integrated_enrichment():
+
+    references = load_references()
+
+    before_counts = Counter()
+    after_counts = Counter()
+
+    before_issues = Counter()
+    after_issues = Counter()
+
+    recovery_counts = Counter()
+    suggestion_counts = Counter()
+    transitions = Counter()
+
+    total = 0
+
+    for file in find_files(RECEIPTS_DIR):
+
+        extension = file.suffix.lower()
+        reader = READERS[extension]
+
+        for record in reader(file):
+
+            if record["status"] not in {
+                "original", "recovered"
+            }:
+                continue
+
+            total += 1
+
+            record["source_format"] = extension[1:]
+
+            normalized = normalize_record(record)
+
+            # Initial validation
+
+            before = validate_record(
+                normalized,
+                references
+            )
+
+            before_status = before["validation_status"]
+
+            before_counts[before_status] += 1
+
+            for issue in before["validation_issues"]:
+
+                key = (
+                    f"{issue['field']} / "
+                    f"{issue['code']}"
+                )
+
+                before_issues[key] += 1
+
+            # Data enrichment
+
+            enriched = enrich_record(
+                normalized,
+                references
+            )
+
+            recovery_counts.update(
+                enriched["enrichment_changes"].keys()
+            )
+
+            suggestion_counts.update(
+                enriched["enrichment_suggestions"].keys()
+            )
+
+            # Final validation
+
+            after = validate_record(
+                enriched,
+                references
+            )
+
+            after_status = after["validation_status"]
+
+            after_counts[after_status] += 1
+
+            transitions[
+                f"{before_status} -> {after_status}"
+            ] += 1
+
+            for issue in after["validation_issues"]:
+
+                key = (
+                    f"{issue['field']} / "
+                    f"{issue['code']}"
+                )
+
+                after_issues[key] += 1
+
+    print("\nINTEGRATED DATA ENRICHMENT")
+    print("=" * 60)
+
+    print(f"Payment candidates: {total}")
+
+    print("\nVALIDATION COMPARISON")
+    print("-" * 60)
+
+    for status in [
+        "valid",
+        "with_warnings",
+        "with_errors"
+    ]:
+
+        print(
+            f"{status}: "
+            f"{before_counts[status]} -> "
+            f"{after_counts[status]}"
+        )
+
+    print("\nAPPLIED RECOVERIES")
+    print("-" * 60)
+
+    for field, count in recovery_counts.most_common():
+
+        print(f"{field}: {count}")
+
+    print("\nPENDING SUGGESTIONS")
+    print("-" * 60)
+
+    for field, count in suggestion_counts.most_common():
+
+        print(f"{field}: {count}")
+
+    print("\nSTATUS TRANSITIONS")
+    print("-" * 60)
+
+    for transition, count in transitions.most_common():
+
+        print(f"{transition}: {count}")
+
+    print("\nISSUE COMPARISON")
+    print("-" * 60)
+
+    for issue, count in before_issues.most_common():
+
+        remaining = after_issues[issue]
+
+        print(
+            f"{issue}: "
+            f"{count} -> {remaining}"
+        )
+
+    improvement = (
+        after_counts["valid"] -
+        before_counts["valid"]
+    )
+
+    print("\nQUALITY IMPROVEMENT")
+    print("-" * 60)
+
+    print(f"Additional valid records: {improvement}")
+
+    print(
+        f"Before: "
+        f"{before_counts['valid'] / total:.2%}"
+    )
+
+    print(
+        f"After: "
+        f"{after_counts['valid'] / total:.2%}"
+    )            
+
+def inspect_payment_groups():
+
+    references = load_references()
+
+    groups = defaultdict(list)
+
+    missing_protocol = 0
+
+    for file in find_files(RECEIPTS_DIR):
+
+        extension = file.suffix.lower()
+        reader = READERS[extension]
+
+        for record in reader(file):
+
+            if record["status"] not in {
+                "original", "recovered"
+            }:
+                continue
+
+            record["source_format"] = extension[1:]
+
+            normalized = normalize_record(record)
+
+            enriched = enrich_record(
+                normalized,
+                references
+            )
+
+            data = enriched["data"]
+
+            protocol = data.get("protocolo")
+
+            if protocol is None:
+
+                missing_protocol += 1
+
+                continue
+
+            groups[protocol].append({
+                "data": data,
+                "source_file": enriched["source_file"],
+                "record_index": enriched["record_index"]
+            })
+
+    group_sizes = Counter(
+        len(records)
+        for records in groups.values()
+    )
+
+    version_patterns = Counter()
+    field_conflicts = Counter()
+    missing_with_reference = Counter()
+
+    fields = (
+        "data",
+        "valor",
+        "cnpj",
+        "favorecido",
+        "centro_custo",
+        "forma",
+        "conta_destino"
+    )
+
+    repeated_groups = 0
+
+    for protocol, records in groups.items():
+
+        if len(records) < 2:
+            continue
+
+        repeated_groups += 1
+
+        versions = sorted(
+            str(record["data"].get("via"))
+            for record in records
+        )
+
+        version_patterns[
+            " + ".join(versions)
+        ] += 1
+
+        for field in fields:
+
+            values = [
+                record["data"].get(field)
+                for record in records
+            ]
+
+            present = {
+                value
+                for value in values
+                if value is not None
+            }
+
+            if len(present) > 1:
+
+                field_conflicts[field] += 1
+
+            if len(present) == 1:
+
+                missing_with_reference[field] += (
+                    values.count(None)
+                )
+
+    print("\nPAYMENT GROUP ANALYSIS")
+    print("=" * 60)
+
+    print(f"Unique protocols: {len(groups)}")
+
+    print(f"Missing protocols: {missing_protocol}")
+
+    print(f"Repeated protocols: {repeated_groups}")
+
+    summaries = {
+        "GROUP SIZES": group_sizes,
+        "RECEIPT VERSION PATTERNS": version_patterns,
+        "FIELD CONFLICTS": field_conflicts,
+        "MISSING FIELDS WITH REFERENCE": (
+            missing_with_reference
+        )
+    }
+
+    for title, counts in summaries.items():
+
+        print(f"\n{title}")
+        print("-" * 60)
+
+        for key, count in counts.most_common():
+
+            print(f"{key}: {count}")    
+
+def iter_validated_payments(references):
+
+    for file in find_files(RECEIPTS_DIR):
+
+        extension = file.suffix.lower()
+
+        reader = READERS[extension]
+
+        for record in reader(file):
+
+            if record["status"] not in {
+                "original", "recovered"
+            }:
+                continue
+
+            record["source_format"] = extension[1:]
+
+            normalized = normalize_record(record)
+
+            enriched = enrich_record(
+                normalized,
+                references
+            )
+
+            validated = validate_record(
+                enriched,
+                references
+            )
+
+            yield validated
+
+
+def test_consolidation():
+
+    references = load_references()
+
+    records = iter_validated_payments(
+        references
+    )
+
+    statuses = Counter()
+    flags = Counter()
+    versions = Counter()
+    validation = Counter()
+
+    total = 0
+    original_total = 0
+
+    for record in consolidate_payments(
+        records,
+        references
+    ):
+
+        total += 1
+
+        original_total += record["group_size"]
+
+        statuses[
+            record["consolidation_status"]
+        ] += 1
+
+        flags.update(
+            record["consolidation_flags"]
+        )
+
+        versions[
+            record["data"].get("via")
+        ] += 1
+
+        validation[
+            record["validation_status"]
+        ] += 1
+
+    print("\nPAYMENT CONSOLIDATION")
+    print("=" * 60)
+
+    print(f"Original records: {original_total}")
+    print(f"Consolidated entries: {total}")
+
+    print(
+        f"Grouped copies: "
+        f"{original_total - total}"
+    )
+
+    summaries = {
+        "CONSOLIDATION STATUS": statuses,
+        "CONSOLIDATION FLAGS": flags,
+        "SELECTED RECEIPT VERSIONS": versions,
+        "VALIDATION STATUS": validation
+    }
+
+    for title, counts in summaries.items():
+
+        print(f"\n{title}")
+        print("-" * 60)
+
+        for key, count in counts.most_common():
+
+            print(f"{key}: {count}")
+
+def build_payment_database():
+
+    references = load_references()
+
+    records = iter_validated_payments(
+        references
+    )
+
+    consolidated = consolidate_payments(
+        records,
+        references
+    )
+
+    total = save_payments(consolidated)
+
+    size_mb = (
+        DATABASE_PATH.stat().st_size
+        / (1024 ** 2)
+    )
+
+    print("\nPAYMENT DATABASE")
+    print("=" * 60)
+
+    print(f"Database: {DATABASE_PATH}")
+    print(f"Saved payments: {total}")
+    print(f"Database size: {size_mb:.2f} MB")
+
 def main():
 
     files = find_files(RECEIPTS_DIR)
@@ -928,5 +1570,4 @@ def main():
 
 
 if __name__ == "__main__":
-    inspect_excel_epochs()
-    test_integrated_normalizer()
+    build_payment_database()
