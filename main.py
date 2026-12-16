@@ -1,4 +1,5 @@
 from collections import Counter
+from urllib import response
 import xml.etree.ElementTree as ET
 from src.normalizer import (
     extract_payment_fields,
@@ -37,6 +38,29 @@ from src.storage import (
 )
 from src.request_reader import read_all_requests
 from src.requester import identify_requester
+from src.ai_client import ( 
+    list_available_models,
+    test_connection
+)
+from src.ai_control import AIController
+import json
+from src.interpreter import interpret_batch
+from src.request_validator import validate_interpretation
+from src.extractor import (
+    extract_explicit_fields,
+    reconcile_interpretation
+)
+from src.extractor import (
+    extract_explicit_fields,
+    reconcile_interpretation
+)
+from src.search import (
+    create_search_connection,
+    search_payments
+)
+from src.decision import decide_request
+from src.response import generate_response
+from src.agent import FinancialAgent
 
 READERS = {
     ".xml": read_xml,
@@ -1599,6 +1623,393 @@ def test_requester_identification():
 
             print(f"{key}: {count}")
 
+def test_ai_controller():
+
+    controller = AIController()
+
+    try:
+
+        payload = {
+            "model": "test",
+            "text": "Cache test"
+        }
+
+        cache_key = controller.create_cache_key(
+            payload
+        )
+
+        controller.save_response(
+            cache_key,
+            {"status": "success"}
+        )
+
+        cached = controller.get_cached_response(
+            cache_key
+        )
+
+        print("\nAI CONTROLLER TEST")
+        print("=" * 60)
+
+        print(f"Cached response: {cached}")
+        print(f"Daily requests: {controller.daily_usage()}")
+
+    finally:
+
+        controller.close()
+
+def test_interpreter():
+
+    selected_ids = {
+        "PED-5610",
+        "PED-6333",
+        "PED-2748",
+        "PED-0866",
+        "PED-4785"
+    }
+
+    requests = [
+        request
+        for request in read_all_requests()
+        if request["request_id"] in selected_ids
+    ]
+
+    if len(requests) != len(selected_ids):
+        raise ValueError("Test requests not found")
+
+    controller = AIController()
+
+    try:
+
+        interpretations = interpret_batch(
+            requests,
+            controller
+        )
+
+        original_requests = {
+            request["request_id"]: request
+            for request in requests
+        }
+
+        print("\nAI INTERPRETATION TEST")
+        print("=" * 60)
+
+        for interpretation in interpretations:
+
+            request_id = interpretation["request_id"]
+
+            request = original_requests[request_id]
+
+            extracted = extract_explicit_fields(
+                request
+            )
+
+            interpretation = reconcile_interpretation(
+                interpretation,
+                extracted
+            )
+
+            interpretation = validate_interpretation(
+                interpretation,
+                request
+            )
+
+            print(f"\nREQUEST: {request_id}")
+            print("-" * 60)
+
+            print("Requested at:", request["requested_at"])
+
+            print(request["text"])
+
+            print("\nINTERPRETATION:")
+
+            print(json.dumps(
+                interpretation,
+                ensure_ascii=False,
+                indent=4
+            ))
+
+        print("\nAPI USAGE")
+        print("=" * 60)
+
+        print(
+            f"Daily requests: "
+            f"{controller.daily_usage()}"
+        )
+
+    finally:
+
+        controller.close()
+
+def test_payment_search():
+
+    selected_ids = {
+        "PED-5610",
+        "PED-6333",
+        "PED-2748",
+        "PED-0866",
+        "PED-4785"
+    }
+
+    requests = [
+        request
+        for request in read_all_requests()
+        if request["request_id"] in selected_ids
+    ]
+
+    controller = AIController()
+
+    connection = create_search_connection()
+
+    try:
+
+        interpretations = interpret_batch(
+            requests,
+            controller
+        )
+
+        original_requests = {
+            request["request_id"]: request
+            for request in requests
+        }
+
+        print("\nPAYMENT SEARCH TEST")
+        print("=" * 60)
+
+        for interpretation in interpretations:
+
+            request_id = interpretation["request_id"]
+
+            request = original_requests[request_id]
+
+            extracted = extract_explicit_fields(
+                request
+            )
+
+            interpretation = reconcile_interpretation(
+                interpretation,
+                extracted
+            )
+
+            interpretation = validate_interpretation(
+                interpretation,
+                request
+            )
+
+            result = search_payments(
+                interpretation,
+                connection
+            )
+
+            print(f"\nREQUEST: {request_id}")
+            print("-" * 60)
+
+            print(request["text"])
+
+            print(
+                "\nSearch status:",
+                result["search_status"]
+            )
+
+            print(
+                "Criteria:",
+                result["criteria"]
+            )
+
+            print(
+                "Candidates:",
+                result["candidate_count"]
+            )
+
+            for candidate in result["candidates"][:5]:
+
+                print(
+                    candidate["protocolo"],
+                    candidate["data"],
+                    candidate["valor_centavos"],
+                    candidate["favorecido"],
+                    candidate["centro_custo"],
+                    sep=" | "
+                )
+
+        print("\nAPI USAGE")
+        print("=" * 60)
+
+        print(
+            f"Daily requests: "
+            f"{controller.daily_usage()}"
+        )
+
+    finally:
+
+        connection.close()
+        controller.close()
+
+def test_decision():
+
+    selected_ids = {
+        "PED-5610",
+        "PED-6333",
+        "PED-2748",
+        "PED-0866",
+        "PED-4785"
+    }
+
+    references = load_references()
+
+    requests = [
+        request
+        for request in read_all_requests()
+        if request["request_id"] in selected_ids
+    ]
+
+    controller = AIController()
+    connection = create_search_connection()
+
+    try:
+
+        interpretations = interpret_batch(
+            requests,
+            controller
+        )
+
+        original_requests = {
+            request["request_id"]: request
+            for request in requests
+        }
+
+        print("\nDECISION ENGINE TEST")
+        print("=" * 60)
+
+        for interpretation in interpretations:
+
+            request_id = interpretation["request_id"]
+
+            request = original_requests[request_id]
+
+            requester = identify_requester(
+                request,
+                references
+            )
+
+            extracted = extract_explicit_fields(
+                request
+            )
+
+            interpretation = reconcile_interpretation(
+                interpretation,
+                extracted
+            )
+
+            interpretation = validate_interpretation(
+                interpretation,
+                request
+            )
+
+            search_result = search_payments(
+                interpretation,
+                connection
+            )
+
+            decision = decide_request(
+                requester,
+                interpretation,
+                search_result,
+                references
+            )
+
+            print(f"\nREQUEST: {request_id}")
+            print("-" * 60)
+
+            print("Area:", requester["official_area"])
+
+            print(
+                "Candidates:",
+                search_result["candidate_count"]
+            )
+
+            print("Action:", decision["action"])
+            print("Reason:", decision["reason"])
+            print("Rule:", decision["rule"])
+
+            response = generate_response(decision)
+
+            print("Response:", response)
+
+            if decision["missing_information"]:
+
+                print(
+                    "Missing information:",
+                    decision["missing_information"]
+                )
+
+            payment = decision["selected_payment"]
+
+            if payment:
+
+                print("Protocol:", payment["protocolo"])
+
+                print(
+                    "Cost center:",
+                    payment["centro_custo"]
+                )
+
+        print("\nAPI USAGE")
+        print("=" * 60)
+        print("Daily requests:", controller.daily_usage())
+
+    finally:
+
+        connection.close()
+        controller.close()        
+
+def test_agent():
+
+    selected_ids = {
+        "PED-5610",
+        "PED-6333",
+        "PED-2748",
+        "PED-0866",
+        "PED-4785"
+    }
+
+    requests = [
+        request
+        for request in read_all_requests()
+        if request["request_id"] in selected_ids
+    ]
+
+    with FinancialAgent() as agent:
+
+        results = agent.process_batch(requests)
+
+        print("\nFINANCIAL AGENT TEST")
+        print("=" * 60)
+
+        for result in results:
+
+            print(
+                json.dumps(
+                    result["prediction"],
+                    ensure_ascii=False,
+                    indent=4
+                )
+            )
+
+            print(
+                "Processing time:",
+                result["processing_time"],
+                "seconds"
+            )
+
+            print("-" * 60)
+
+        print("\nAPI USAGE")
+
+        print(
+            "Daily requests:",
+            agent.controller.daily_usage()
+        )
+
 def main():
 
     files = find_files(RECEIPTS_DIR)
@@ -1687,4 +2098,4 @@ def main():
 
 
 if __name__ == "__main__":
-    test_requester_identification()
+    test_agent()
