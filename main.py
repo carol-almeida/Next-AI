@@ -2107,6 +2107,9 @@ def main():
 
 OFFICIAL_OUTPUT_DIR = Path("outputs") / "processamento_oficial"
 PREDICTIONS_PATH = Path("outputs") / "predicoes.csv"
+TRAINING_PATH = (
+    Path("data") / "raw" / "treino" / "respostas_treino.csv"
+)
 PARTIAL_PREDICTIONS_PATH = OFFICIAL_OUTPUT_DIR / "predicoes_parcial.csv"
 TECHNICAL_FAILURES_PATH = OFFICIAL_OUTPUT_DIR / "falhas_tecnicas.csv"
 RUN_STATE_PATH = OFFICIAL_OUTPUT_DIR / "estado.json"
@@ -2213,24 +2216,70 @@ def process_batch_with_retry(agent, stable_batch, pending_batch):
     } for item in pending_batch]
 
 
+def load_training_ids():
+
+    with TRAINING_PATH.open(
+        encoding="utf-8-sig",
+        newline=""
+    ) as source:
+
+        ids = [
+            row["id_pedido"]
+            for row in csv.DictReader(source)
+        ]
+
+    if (
+        len(ids) != 200
+        or len(set(ids)) != 200
+        or any(not item.strip() for item in ids)
+    ):
+        raise ValueError(
+            "Expected exactly 200 unique training IDs"
+        )
+
+    return set(ids)
+
+
 def write_predictions(request_ids):
-    """Write only persisted official decisions; never invent technical failures."""
+    """Export unlabeled predictions after official processing."""
+
+    request_ids = set(request_ids)
 
     stored = {
         item["request_id"]: item
-        for item in list_request_results(include_simulations=False)
+        for item in list_request_results(
+            include_simulations=False
+        )
         if item["request_id"] in request_ids
     }
 
-    if not set(stored).issubset(request_ids):
-        raise ValueError("Persisted result outside official request scope")
+    processed_count = len(stored)
+    complete = processed_count == len(request_ids)
+
+    training_ids = load_training_ids()
+
+    if not training_ids.issubset(request_ids):
+        raise ValueError(
+            "Training IDs outside official request scope"
+        )
 
     rows = []
+
     for request_id in sorted(stored):
+
+        # Exclude labeled requests from the final deliverable
+        if complete and request_id in training_ids:
+            continue
+
         item = stored[request_id]
+
         if item["action"] not in ALLOWED_ACTIONS:
-            raise ValueError(f"Invalid action for {request_id}")
+            raise ValueError(
+                f"Invalid action for {request_id}"
+            )
+
         payment = item.get("payment") or {}
+
         rows.append({
             "id_pedido": request_id,
             "acao": item["action"],
@@ -2240,19 +2289,60 @@ def write_predictions(request_ids):
             "resposta_rascunho": item["response"]
         })
 
-    if len(rows) != len({row["id_pedido"] for row in rows}):
-        raise ValueError("Duplicated IDs in prediction export")
+    exported_ids = {
+        row["id_pedido"] for row in rows
+    }
 
-    target = PREDICTIONS_PATH if len(rows) == len(request_ids) else PARTIAL_PREDICTIONS_PATH
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("w", encoding="utf-8-sig", newline="") as output:
-        writer = csv.DictWriter(output, fieldnames=[
-            "id_pedido", "acao", "protocolo", "arquivo",
-            "justificativa", "resposta_rascunho"
-        ])
+    if len(rows) != len(exported_ids):
+        raise ValueError(
+            "Duplicated IDs in prediction export"
+        )
+
+    if complete:
+
+        expected_ids = request_ids - training_ids
+
+        if (
+            len(rows) != 7800
+            or exported_ids != expected_ids
+        ):
+            raise ValueError(
+                "Expected exactly 7,800 unlabeled predictions"
+            )
+
+    target = (
+        PREDICTIONS_PATH
+        if complete
+        else PARTIAL_PREDICTIONS_PATH
+    )
+
+    target.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    with target.open(
+        "w",
+        encoding="utf-8-sig",
+        newline=""
+    ) as output:
+
+        writer = csv.DictWriter(
+            output,
+            fieldnames=[
+                "id_pedido",
+                "acao",
+                "protocolo",
+                "arquivo",
+                "justificativa",
+                "resposta_rascunho"
+            ]
+        )
+
         writer.writeheader()
         writer.writerows(rows)
-    return len(rows), target
+
+    return processed_count, target
 
 
 def write_run_state(total, processed, failures):
@@ -2527,6 +2617,34 @@ def validate_final_sample():
 
     print(json.dumps(metrics, ensure_ascii=False))
 
+def export_official_predictions():
+
+    requests = list(read_all_requests())
+
+    request_ids = {
+        item["request_id"]
+        for item in requests
+    }
+
+    if len(requests) != 8000 or len(request_ids) != 8000:
+        raise ValueError(
+            "Expected exactly 8,000 unique official requests"
+        )
+
+    processed, target = write_predictions(request_ids)
+
+    if processed != 8000:
+        raise ValueError(
+            "Official processing is incomplete"
+        )
+
+    print(json.dumps({
+        "processed": processed,
+        "exported_predictions": 7800,
+        "excluded_training_requests": 200,
+        "api_calls": 0,
+        "prediction_file": str(target)
+    }, ensure_ascii=False))
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -2534,9 +2652,12 @@ if __name__ == "__main__":
     parser.add_argument("--reprocess-demo", action="store_true")
     parser.add_argument("--check-demo-cache", action="store_true")
     parser.add_argument("--validate-final", action="store_true")
+    parser.add_argument("--export-predictions", action="store_true")
     arguments = parser.parse_args()
 
-    if arguments.check_demo_cache:
+    if arguments.export_predictions:
+        export_official_predictions()
+    elif arguments.check_demo_cache:
         check_demo_cache()
     elif arguments.validate_final:
         validate_final_sample()

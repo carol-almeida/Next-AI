@@ -144,6 +144,8 @@ A primeira execução foi interrompida pelo limite diário configurado da API, p
 
 #### Distribuição das decisões
 
+Os indicadores abaixo descrevem as 8.000 decisões persistidas após o processamento completo.
+
 | Ação | Quantidade | Percentual |
 |---|---:|---:|
 | `enviar` | 3.293 | 41,16% |
@@ -155,7 +157,18 @@ A primeira execução foi interrompida pelo limite diário configurado da API, p
 
 Esse indicador não representa uma taxa de resolução definitiva ou de acurácia sobre a base não rotulada.
 
-O arquivo final `outputs/predicoes.csv` foi validado quanto à integridade, unicidade, cobertura e consistência dos campos de saída.
+O arquivo final `outputs/predicoes.csv` é uma exportação distinta: contém exclusivamente as 7.800 solicitações sem gabarito. Os 200 pedidos rotulados permanecem processados e persistidos no banco, mas são excluídos somente do entregável final.
+
+#### Distribuição das predições entregues
+
+| Ação | Quantidade | Percentual |
+|---|---:|---:|
+| `enviar` | 3.211 | 41,17% |
+| `pedir_informacao` | 1.723 | 22,09% |
+| `escalar` | 2.866 | 36,74% |
+| **Total** | **7.800** | **100%** |
+
+O CSV foi validado quanto à quantidade, unicidade, colunas, ações permitidas, campos obrigatórios e ausência dos pedidos de treino.
 
 ## 6. Tecnologias utilizadas
 
@@ -214,6 +227,11 @@ Next-AI/
 │   └── validator.py
 ├── templates/
 │   └── index.html
+├── tests/
+│   ├── test_ingestion.py
+│   ├── test_data_quality.py
+│   ├── test_decision.py
+│   └── test_predictions.py
 ├── .env.example
 ├── .gitignore
 ├── app.py
@@ -224,7 +242,7 @@ Next-AI/
 
 Os diretórios de dados e os artefatos intermediários são mantidos localmente.
 
-O arquivo final de previsões, disponível em `outputs/predicoes.csv`, contém os resultados das 8.000 solicitações processadas e constitui um dos artefatos de entrega do desafio.
+O arquivo final de previsões, disponível em `outputs/predicoes.csv`, contém as 7.800 predições sem gabarito exportadas a partir das 8.000 solicitações processadas e constitui um dos artefatos de entrega do desafio.
 
 ## 8. Configuração e execução
 
@@ -353,6 +371,14 @@ O processamento utiliza persistência incremental, permitindo retomar execuçõe
 python main.py --validate-final
 ```
 
+### Exportação final de predições
+
+```bash
+python main.py --export-predictions
+```
+
+Esse comando reutiliza exclusivamente os resultados persistidos: não reprocessa solicitações nem realiza chamadas à API Gemini. Quando os 8.000 resultados oficiais estão presentes, exporta as 7.800 solicitações sem rótulo para `outputs/predicoes.csv`.
+
 ### Verificação do cache da demonstração
 
 ```bash
@@ -363,25 +389,23 @@ A demonstração depende da disponibilidade local das interpretações previamen
 
 O cache não é distribuído no repositório.
 
-### Testes individuais
-
-Exemplos:
+### Testes automatizados
 
 ```bash
-python -c "from main import test_request_reader; test_request_reader()"
+python -m unittest discover -s tests -v
 ```
 
-```bash
-python -c "from main import test_normalization; test_normalization()"
-```
+| Módulo | Testes aprovados |
+|---|---:|
+| `test_ingestion.py` | 15 |
+| `test_data_quality.py` | 28 |
+| `test_decision.py` | 30 |
+| `test_predictions.py` | 10 |
+| **Total** | **83** |
 
-```bash
-python -c "from main import test_consolidation; test_consolidation()"
-```
+A execução registrada foi concluída em 1,104 segundos, sem falhas ou testes ignorados. A suíte não consome a API Gemini. A verificação de exclusão dos 200 pedidos rotulados é condicionada à disponibilidade local da base original.
 
-O projeto disponibiliza rotinas executáveis de teste e verificações nos notebooks.
-
-Testes que dependem de interpretação por inteligência artificial podem consumir chamadas à API.
+Os testes automatizados verificam comportamentos selecionados de ingestão, qualidade, decisão e exportação. Seus resultados não representam 100% de acurácia do agente nem cobertura integral do sistema.
 
 ## 10. Arquivo de previsões
 
@@ -389,9 +413,9 @@ O artefato final de entrega está disponível em:
 
 [`outputs/predicoes.csv`](outputs/predicoes.csv)
 
-O arquivo contém os resultados das 8.000 solicitações processadas, incluindo as 200 solicitações rotuladas e as 7.800 não rotuladas.
+O arquivo contém exclusivamente as 7.800 solicitações sem respostas de referência. As 8.000 solicitações, incluindo os 200 pedidos rotulados, permanecem processadas e persistidas no banco local.
 
-A validação confirmou a ausência de identificadores duplicados, a correspondência integral dos identificadores com o banco de dados e a consistência entre as ações e os campos de saída.
+A validação confirmou 7.800 identificadores únicos, as seis colunas exigidas, ações válidas, campos obrigatórios preenchidos e ausência dos 200 pedidos de treino.
 
 | Campo | Descrição |
 |---|---|
@@ -412,7 +436,7 @@ Os campos `protocolo` e `arquivo` são preenchidos exclusivamente nas decisões 
 
 Falhas técnicas são registradas separadamente e não representam decisões financeiras.
 
-O processamento oficial foi concluído sem falhas técnicas na execução final, contemplando integralmente as solicitações disponibilizadas no desafio.
+O processamento oficial foi concluído sem falhas técnicas na execução final, contemplando integralmente as 8.000 solicitações disponibilizadas. A exportação final exclui apenas os 200 pedidos rotulados.
 
 A cobertura integral do processamento não representa uma medida de acurácia sobre as solicitações não rotuladas, uma vez que suas respostas de referência não foram disponibilizadas.
 

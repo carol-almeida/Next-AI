@@ -417,7 +417,9 @@ Os resultados persistidos são utilizados para produzir o arquivo de previsões.
 
 Durante uma execução incompleta, a solução pode gerar um arquivo parcial.
 
-A geração do arquivo final está condicionada à conclusão do processamento esperado.
+A geração do arquivo final está condicionada à conclusão do processamento esperado. Quando os 8.000 resultados oficiais estão persistidos, o comando `python main.py --export-predictions` reutiliza essas decisões sem novas chamadas à API Gemini.
+
+O arquivo `outputs/predicoes.csv` contém exclusivamente as 7.800 solicitações sem gabarito. Os 200 pedidos rotulados permanecem armazenados para avaliação e auditoria, mas são excluídos apenas da exportação final.
 
 ### 10.5. Limitações operacionais
 

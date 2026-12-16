@@ -491,6 +491,26 @@ No teste controlado, a solicitação "Preciso do comprovante de R$ 850,00 pago p
 
 O teste confirma o comportamento do mecanismo diante de uma falha transitória, mas não mede desempenho comparativo nem transfere para os modelos alternativos as métricas obtidas pelo `gemini-3.5-flash-lite` na avaliação oficial. Cada tentativa consome o mesmo limite local compartilhado, e todos os modelos dependem do mesmo fornecedor.
 
+### 10.6. Testes automatizados de regressão
+
+Em 16/12/2026, a suíte baseada em `unittest` foi executada com o comando abaixo:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+| Módulo | Escopo | Testes aprovados |
+|---|---|---:|
+| `test_ingestion.py` | Leitura e recuperação de formatos de entrada. | 15 |
+| `test_data_quality.py` | Normalização, validação, enriquecimento e consolidação. | 28 |
+| `test_decision.py` | Identificação, permissões, busca e motor de decisão. | 30 |
+| `test_predictions.py` | Integridade e regras da exportação final. | 10 |
+| **Total** | **Suíte completa** | **83** |
+
+A execução conjunta foi concluída em 1,104 segundos, sem falhas ou testes ignorados. A suíte não realiza chamadas à API Gemini. O teste que confirma a exclusão dos pedidos rotulados é executado somente quando a base original de treino está disponível localmente.
+
+Os 83 testes aprovados confirmam os comportamentos cobertos por essa suíte, mas não representam 100% de acurácia do agente, cobertura integral do sistema ou garantia de desempenho em produção.
+
 ## 11. Reprodução das avaliações
 
 ### 11.1. Notebooks
@@ -525,7 +545,13 @@ A avaliação final pode ser executada por meio de:
 python main.py --validate-final
 ```
 
-A execução de testes que dependem da interpretação de solicitações poderá consumir chamadas à API quando não houver resultados disponíveis em cache.
+Além das rotinas individuais, a suíte automatizada pode ser executada por meio de:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Os testes dessa suíte não consomem a API Gemini.
 
 ### 11.3. Verificação da demonstração
 
@@ -551,7 +577,7 @@ A reprodução das avaliações depende da disponibilidade:
 
 Embora a divisão das amostras utilize uma semente fixa, novas interpretações realizadas por um modelo de inteligência artificial podem apresentar variações.
 
-O projeto possui rotinas executáveis de teste e verificações nos notebooks, mas não dispõe atualmente de uma suíte formal organizada em frameworks como `pytest` ou `unittest`.
+O projeto possui rotinas executáveis de teste, verificações nos notebooks e uma suíte automatizada baseada em `unittest`. A reprodução completa continua dependente da base original para as verificações que confrontam os 200 pedidos rotulados com a exportação final.
 
 ## 12. Processamento da base completa
 
@@ -613,7 +639,7 @@ A retomada demonstrou a capacidade de recuperação do processamento incremental
 
 O processamento integral foi concluído em 16/12/2026, com a geração do arquivo `outputs/predicoes.csv`.
 
-Foram realizadas verificações de integridade, cobertura e consistência dos resultados persistidos.
+Foram realizadas verificações de integridade, cobertura e consistência dos resultados persistidos, além da validação da exportação final sem os pedidos rotulados.
 
 | Critério de validação | Resultado |
 |---|---|
@@ -622,14 +648,15 @@ Foram realizadas verificações de integridade, cobertura e consistência dos re
 | Identificadores duplicados | 0 |
 | Solicitações rotuladas contempladas | 200 de 200 |
 | Solicitações não rotuladas contempladas | 7.800 de 7.800 |
-| Correspondência entre banco e CSV | 100% |
+| Solicitações exportadas no CSV final | 7.800 sem gabarito |
+| Exclusão dos pedidos rotulados da exportação | 200 de 200 |
 | Decisões inválidas | 0 |
 | Solicitações da demonstração atualizadas | 5 de 5 |
 | Falhas técnicas na execução final | 0 |
 | Consistência dos campos de protocolo e arquivo | Validada |
 | Geração do arquivo final de previsões | Concluída |
 
-#### Distribuição das decisões
+#### Distribuição das decisões persistidas
 
 | Ação | Quantidade | Percentual |
 |---|---:|---:|
@@ -642,11 +669,22 @@ Do total de solicitações, 63,16% receberam um encaminhamento inicial sem neces
 
 Todas as decisões de envio possuem protocolo e arquivo de origem preenchidos. Nas decisões de solicitação de informações e escalonamento, esses campos permanecem vazios.
 
-O arquivo final contempla as 8.000 solicitações, incluindo as 7.800 não rotuladas, conforme os requisitos do desafio.
+#### Distribuição das predições entregues
+
+| Ação | Quantidade | Percentual |
+|---|---:|---:|
+| `enviar` | 3.211 | 41,17% |
+| `pedir_informacao` | 1.723 | 22,09% |
+| `escalar` | 2.866 | 36,74% |
+| **Total** | **7.800** | **100%** |
+
+O arquivo final contém exclusivamente as 7.800 solicitações sem gabarito. Os 200 pedidos rotulados foram processados e persistidos, mas excluídos apenas da exportação, conforme o requisito do desafio.
 
 A cobertura integral representa a conclusão do processamento, não uma medida de acurácia das decisões sobre a base não rotulada.
 
 ### 12.5. Estrutura do arquivo de previsões
+
+O arquivo final possui 7.800 linhas, uma para cada solicitação sem resposta de referência.
 
 | Campo | Descrição |
 |---|---|
@@ -677,7 +715,7 @@ Os resultados devem ser interpretados considerando:
 - Diferença de desempenho entre desenvolvimento e holdout.
 - Ausência de testes formais de carga em infraestrutura corporativa.
 - Ausência de auditoria independente de segurança.
-- Ausência de uma suíte automatizada completa de regressão.
+- Cobertura automatizada limitada aos componentes e cenários incluídos na suíte de regressão.
 
 A avaliação demonstra o comportamento observado nas condições do desafio, não uma garantia de desempenho em ambiente produtivo.
 
