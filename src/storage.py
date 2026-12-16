@@ -34,6 +34,7 @@ def initialize_results_database(connection):
             protocol TEXT,
             source_file TEXT,
             payment_json TEXT,
+            search_trace_json TEXT,
             response TEXT NOT NULL,
             processing_time REAL,
             processed_at TEXT NOT NULL
@@ -45,6 +46,17 @@ def initialize_results_database(connection):
         CREATE INDEX IF NOT EXISTS idx_request_results_action
         ON request_results(action);
     """)
+
+    # Additive migration for databases created before the search trace existed.
+    # Existing decisions remain untouched; only subsequent decisions receive it.
+    columns = {
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(request_results)")
+    }
+    if "search_trace_json" not in columns:
+        connection.execute(
+            "ALTER TABLE request_results ADD COLUMN search_trace_json TEXT"
+        )
 
 
 def create_results_connection():
@@ -76,12 +88,20 @@ def _deserialize_result(row):
         "criteria": json.loads(row["criteria_json"]),
         "processing_time": row["processing_time"],
         "processed_at": row["processed_at"],
-        "payment": json.loads(row["payment_json"]) if row["payment_json"] else None
+        "payment": json.loads(row["payment_json"]) if row["payment_json"] else None,
+        "search_trace": (
+            json.loads(row["search_trace_json"])
+            if row["search_trace_json"] else {}
+        )
     }
 
 
-def save_request_result(result: dict, is_simulation: bool) -> dict:
-    """Persist one sanitized result and never duplicate its request ID."""
+def save_request_result(
+    result: dict,
+    is_simulation: bool,
+    replace: bool = False
+) -> dict:
+    """Persist a sanitized result, optionally replacing an approved reprocess."""
 
     payment = result.get("payment")
     processed_at = result.get("processed_at")
@@ -93,17 +113,39 @@ def save_request_result(result: dict, is_simulation: bool) -> dict:
 
     connection = create_results_connection()
 
+    conflict_clause = (
+        """
+        ON CONFLICT(request_id) DO UPDATE SET
+            is_simulation = excluded.is_simulation,
+            channel = excluded.channel,
+            area = excluded.area,
+            interpretation_json = excluded.interpretation_json,
+            criteria_json = excluded.criteria_json,
+            candidate_count = excluded.candidate_count,
+            action = excluded.action,
+            rule = excluded.rule,
+            reason = excluded.reason,
+            protocol = excluded.protocol,
+            source_file = excluded.source_file,
+            payment_json = excluded.payment_json,
+            search_trace_json = excluded.search_trace_json,
+            response = excluded.response,
+            processing_time = excluded.processing_time,
+            processed_at = excluded.processed_at
+        """
+        if replace else "ON CONFLICT(request_id) DO NOTHING"
+    )
+
     try:
         connection.execute("""
             INSERT INTO request_results (
                 request_id, is_simulation, channel, area,
                 interpretation_json, criteria_json, candidate_count,
                 action, rule, reason, protocol, source_file,
-                payment_json, response, processing_time, processed_at
+                payment_json, search_trace_json, response, processing_time, processed_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(request_id) DO NOTHING
-        """, (
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """ + conflict_clause, (
             result["request_id"], int(is_simulation), result["channel"],
             result.get("area"),
             json.dumps(result.get("interpretation", {}), ensure_ascii=False),
@@ -112,6 +154,7 @@ def save_request_result(result: dict, is_simulation: bool) -> dict:
             result["reason"], payment.get("protocol") if payment else None,
             payment.get("source_file") if payment else None,
             json.dumps(payment, ensure_ascii=False) if payment else None,
+            json.dumps(result.get("search_trace", {}), ensure_ascii=False),
             result["response"], result.get("processing_time"), processed_at
         ))
         connection.commit()

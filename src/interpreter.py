@@ -1,10 +1,15 @@
+
 import json
 from typing import Literal
 
 from pydantic import BaseModel
 from google.genai import types
+from google.genai.errors import APIError
 
-from src.ai_client import create_client, MODEL_NAME
+from src.ai_client import (
+    create_client,
+    MODEL_PRIORITY
+)
 from src.ai_control import AIController
 
 
@@ -140,20 +145,32 @@ def get_cached_interpretations(
     if not requests:
         return []
 
-    payload = [prepare_request(request) for request in requests]
-    cache_key = controller.create_cache_key({
-        "model": MODEL_NAME,
-        "prompt_version": PROMPT_VERSION,
-        "requests": payload
-    })
-    cached = controller.get_cached_response(cache_key)
+    payload = [
+        prepare_request(request)
+        for request in requests
+    ]
 
-    if cached is None:
-        return None
+    for model in MODEL_PRIORITY:
 
-    result = InterpretationBatch.model_validate({"requests": cached})
-    validate_batch(result, payload)
-    return cached
+        cache_key = controller.create_cache_key({
+            "model": model,
+            "prompt_version": PROMPT_VERSION,
+            "requests": payload
+        })
+
+        cached = controller.get_cached_response(cache_key)
+
+        if cached is not None:
+
+            result = InterpretationBatch.model_validate({
+                "requests": cached
+            })
+
+            validate_batch(result, payload)
+
+            return cached
+
+    return None
 
 
 def interpret_batch(
@@ -164,55 +181,91 @@ def interpret_batch(
     if not requests:
         return []
 
-    payload = [prepare_request(request) for request in requests]
+    payload = [
+        prepare_request(request)
+        for request in requests
+    ]
 
-    cached = get_cached_interpretations(requests, controller)
+    cached = get_cached_interpretations(
+        requests,
+        controller
+    )
 
     if cached is not None:
-
         return cached
-
-    cache_key = controller.create_cache_key({
-        "model": MODEL_NAME,
-        "prompt_version": PROMPT_VERSION,
-        "requests": payload
-    })
 
     client = create_client()
 
-    controller.reserve_request()
+    last_error = None
 
-    response = client.models.generate_content(
-        model=MODEL_NAME,
+    for model in MODEL_PRIORITY:
 
-        contents=json.dumps(
-            payload,
-            ensure_ascii=False
-        ),
+        cache_key = controller.create_cache_key({
+            "model": model,
+            "prompt_version": PROMPT_VERSION,
+            "requests": payload
+        })
 
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            temperature=0,
-            response_mime_type="application/json",
-            response_schema=InterpretationBatch,
-            max_output_tokens=8192
+        controller.reserve_request()
+
+        try:
+
+            response = client.models.generate_content(
+                model=model,
+
+                contents=json.dumps(
+                    payload,
+                    ensure_ascii=False
+                ),
+
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
+                    temperature=0,
+                    response_mime_type="application/json",
+                    response_schema=InterpretationBatch,
+                    max_output_tokens=8192
+                )
+            )
+
+        except APIError as error:
+
+            if error.code not in (429, 500, 502, 503, 504):
+                raise
+
+            last_error = error
+
+            print(
+                f"[AI FALLBACK] {model} unavailable "
+                f"(HTTP {error.code}).",
+                flush=True
+            )
+
+            continue
+
+        result = InterpretationBatch.model_validate_json(
+            response.text
         )
-    )
 
-    result = InterpretationBatch.model_validate_json(
-        response.text
-    )
+        validate_batch(result, payload)
 
-    validate_batch(result, payload)
+        interpretations = [
+            request.model_dump()
+            for request in result.requests
+        ]
 
-    interpretations = [
-        request.model_dump()
-        for request in result.requests
-    ]
+        controller.save_response(
+            cache_key,
+            interpretations
+        )
 
-    controller.save_response(
-        cache_key,
-        interpretations
-    )
+        print(
+            f"[AI SUCCESS] Model: {model}",
+            flush=True
+        )
 
-    return interpretations
+        return interpretations
+
+    if last_error is not None:
+        raise last_error
+
+    raise RuntimeError("No AI model available")

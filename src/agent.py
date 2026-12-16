@@ -72,7 +72,8 @@ class FinancialAgent:
 
         search_result = search_payments(
             interpretation,
-            self.connection
+            self.connection,
+            self.references
         )
 
         # Decision engine

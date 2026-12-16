@@ -15,6 +15,18 @@ MODEL_NAME = os.getenv(
     "gemini-3.5-flash-lite"
 )
 
+FALLBACK_MODELS = [
+    model.strip()
+    for model in os.getenv(
+        "GEMINI_FALLBACK_MODELS",
+        "gemini-3.1-flash-lite,gemini-3.5-flash"
+    ).split(",")
+    if model.strip()
+]
+
+MODEL_PRIORITY = list(
+    dict.fromkeys([MODEL_NAME, *FALLBACK_MODELS])
+)
 
 def create_client():
 

@@ -2,6 +2,7 @@ from pathlib import Path
 from collections import Counter
 from datetime import datetime
 from uuid import uuid4
+from google.genai.errors import ServerError
 
 from flask import Flask, render_template, request, jsonify
 
@@ -51,6 +52,10 @@ def public_result(result):
         "candidate_count": result["search"]["candidate_count"],
         "interpretation": result["interpretation"],
         "criteria": result["search"]["criteria"],
+        "search_trace": {
+            "strategy": result["search"].get("search_strategy", "exact"),
+            "supplier_recovery": result["search"].get("supplier_recovery", {})
+        },
         "processing_time": result["processing_time"],
         "payment": {
             "protocol": payment["protocolo"],
@@ -285,13 +290,30 @@ def chat():
 
         return jsonify(result)
 
+    except ServerError as error:
+        app.logger.exception("AI service failed")
+
+        if error.code == 503:
+            return jsonify({
+                "error": (
+                    "O serviço de inteligência artificial está "
+                    "temporariamente indisponível. "
+                    "Tente novamente em alguns instantes. "
+                    "Os resultados já processados permanecem "
+                    "disponíveis para consulta."
+                )
+            }), 503
+
+        return jsonify({
+            "error": "Não foi possível consultar o serviço de IA."
+        }), 502
+
     except Exception:
         app.logger.exception("Simulation failed")
 
         return jsonify({
             "error": "Não foi possível processar a simulação."
         }), 500
-
 
 @app.post("/api/demo")
 def demo():
@@ -309,7 +331,7 @@ def demo():
         "PED-4785": "pedir_informacao",
         "PED-5610": "enviar",
         "PED-0866": "enviar",
-        "PED-2748": "escalar",
+        "PED-2748": "enviar",
         "PED-6333": "escalar"
     }
 

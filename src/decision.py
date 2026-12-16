@@ -93,6 +93,38 @@ def get_missing_information(interpretation):
     return "data ou valor do pagamento"
 
 
+def has_sufficient_recovery_evidence(search_result):
+    """Allow an approximate value only after a controlled identity recovery.
+
+    The policy requires enough information to identify a payment, not an exact
+    amount in every scenario. This exception is deliberately narrow: it never
+    applies to an ordinary approximate-value search and it requires a single
+    payment for the recovered supplier on the exact date.
+    """
+
+    trace = search_result.get("supplier_recovery", {})
+
+    if trace.get("strategy") != "recovered_identity_confirmed":
+        return False
+
+    if trace.get("same_supplier_date_candidate_count") != 1:
+        return False
+
+    evidence = set(trace.get("evidence", []))
+    independent_evidence = {
+        "approximate_amount_within_5_percent",
+        "payment_method_match",
+        "cost_center_match",
+        "exact_amount_match"
+    }
+
+    return (
+        "exact_payment_date" in evidence
+        and bool(evidence.intersection(independent_evidence))
+        and search_result.get("candidate_count") == 1
+    )
+
+
 def decide_request(
     requester,
     interpretation,
@@ -224,9 +256,14 @@ def decide_request(
             candidate=candidate
         )
 
-    # Approximate amounts require confirmation
+    # An approximate amount normally requires confirmation. The exception is
+    # limited to a high-confidence recovered supplier with an exact date,
+    # independent corroboration and no other payment for that supplier/date.
 
-    if interpretation.get("amount_is_approximate"):
+    if (
+        interpretation.get("amount_is_approximate")
+        and not has_sufficient_recovery_evidence(search_result)
+    ):
 
         return create_decision(
             "pedir_informacao",

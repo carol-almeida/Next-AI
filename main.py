@@ -1,4 +1,9 @@
+import argparse
+import csv
+import time
 from collections import Counter
+from datetime import datetime
+from pathlib import Path
 from urllib import response
 import xml.etree.ElementTree as ET
 from src.normalizer import (
@@ -34,7 +39,10 @@ from collections import defaultdict
 from src.consolidator import consolidate_payments
 from src.storage import (
     save_payments,
-    DATABASE_PATH
+    DATABASE_PATH,
+    get_request_result,
+    list_request_results,
+    save_request_result
 )
 from src.request_reader import read_all_requests
 from src.requester import identify_requester
@@ -44,7 +52,7 @@ from src.ai_client import (
 )
 from src.ai_control import AIController
 import json
-from src.interpreter import interpret_batch
+from src.interpreter import interpret_batch, get_cached_interpretations
 from src.request_validator import validate_interpretation
 from src.extractor import (
     extract_explicit_fields,
@@ -2097,5 +2105,444 @@ def main():
     print(f"Extraction rate: {extraction_rate:.4f}%")
 
 
+OFFICIAL_OUTPUT_DIR = Path("outputs") / "processamento_oficial"
+PREDICTIONS_PATH = Path("outputs") / "predicoes.csv"
+PARTIAL_PREDICTIONS_PATH = OFFICIAL_OUTPUT_DIR / "predicoes_parcial.csv"
+TECHNICAL_FAILURES_PATH = OFFICIAL_OUTPUT_DIR / "falhas_tecnicas.csv"
+RUN_STATE_PATH = OFFICIAL_OUTPUT_DIR / "estado.json"
+ALLOWED_ACTIONS = {"enviar", "pedir_informacao", "escalar"}
+DEMO_REQUEST_ORDER = (
+    "PED-4785", "PED-5610", "PED-0866", "PED-2748", "PED-6333"
+)
+DEMO_REQUEST_IDS = set(DEMO_REQUEST_ORDER)
+
+
+def sanitize_result(result):
+    """Persist/export only fields that are safe for the operational flow."""
+
+    decision = result["decision"]
+    payment = decision.get("selected_payment")
+
+    return {
+        "request_id": result["request_id"],
+        "channel": result["channel"],
+        "area": result["requester"].get("official_area"),
+        "action": decision["action"],
+        "reason": decision["reason"],
+        "rule": decision["rule"],
+        "response": result["response"],
+        "candidate_count": result["search"]["candidate_count"],
+        "interpretation": result["interpretation"],
+        "criteria": result["search"]["criteria"],
+        "search_trace": {
+            "strategy": result["search"].get("search_strategy", "exact"),
+            "supplier_recovery": result["search"].get(
+                "supplier_recovery", {}
+            )
+        },
+        "processing_time": result["processing_time"],
+        "payment": {
+            "protocol": payment["protocolo"],
+            "supplier": payment["favorecido"],
+            "date": payment["data"],
+            "amount_cents": payment["valor_centavos"],
+            "source_file": Path(payment["source_file"]).name
+        } if payment and decision["action"] == "enviar" else None
+    }
+
+
+def is_temporary_error(error):
+    message = str(error).lower()
+    return any(token in message for token in (
+        "429", "503", "unavailable", "timeout", "connection", "rate limit"
+    ))
+
+
+def process_batch_with_retry(agent, stable_batch, pending_batch):
+    """Use stable cache keys, bounded retries and split only transient failures."""
+
+    last_error = None
+
+    for attempt in range(1, 4):
+        try:
+            cached = get_cached_interpretations(
+                stable_batch,
+                agent.controller
+            )
+            if cached is not None:
+                pending_ids = {item["request_id"] for item in pending_batch}
+                interpretations = [
+                    item for item in cached
+                    if item["request_id"] in pending_ids
+                ]
+                return agent.process_batch(
+                    pending_batch,
+                    interpretations=interpretations
+                )
+
+            return agent.process_batch(pending_batch)
+
+        except Exception as error:
+            last_error = error
+            if not is_temporary_error(error) or attempt == 3:
+                break
+            time.sleep(2 ** (attempt - 1))
+
+    if is_temporary_error(last_error) and len(pending_batch) > 1:
+        midpoint = len(pending_batch) // 2
+        left_pending = pending_batch[:midpoint]
+        right_pending = pending_batch[midpoint:]
+        left_ids = {item["request_id"] for item in left_pending}
+        right_ids = {item["request_id"] for item in right_pending}
+        left = process_batch_with_retry(
+            agent,
+            [item for item in stable_batch if item["request_id"] in left_ids],
+            left_pending
+        )
+        right = process_batch_with_retry(
+            agent,
+            [item for item in stable_batch if item["request_id"] in right_ids],
+            right_pending
+        )
+        return left + right
+
+    return [{
+        "technical_failure": True,
+        "request_id": item["request_id"],
+        "error": str(last_error)
+    } for item in pending_batch]
+
+
+def write_predictions(request_ids):
+    """Write only persisted official decisions; never invent technical failures."""
+
+    stored = {
+        item["request_id"]: item
+        for item in list_request_results(include_simulations=False)
+        if item["request_id"] in request_ids
+    }
+
+    if not set(stored).issubset(request_ids):
+        raise ValueError("Persisted result outside official request scope")
+
+    rows = []
+    for request_id in sorted(stored):
+        item = stored[request_id]
+        if item["action"] not in ALLOWED_ACTIONS:
+            raise ValueError(f"Invalid action for {request_id}")
+        payment = item.get("payment") or {}
+        rows.append({
+            "id_pedido": request_id,
+            "acao": item["action"],
+            "protocolo": payment.get("protocol", ""),
+            "arquivo": payment.get("source_file", ""),
+            "justificativa": item["reason"],
+            "resposta_rascunho": item["response"]
+        })
+
+    if len(rows) != len({row["id_pedido"] for row in rows}):
+        raise ValueError("Duplicated IDs in prediction export")
+
+    target = PREDICTIONS_PATH if len(rows) == len(request_ids) else PARTIAL_PREDICTIONS_PATH
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("w", encoding="utf-8-sig", newline="") as output:
+        writer = csv.DictWriter(output, fieldnames=[
+            "id_pedido", "acao", "protocolo", "arquivo",
+            "justificativa", "resposta_rascunho"
+        ])
+        writer.writeheader()
+        writer.writerows(rows)
+    return len(rows), target
+
+
+def write_run_state(total, processed, failures):
+    OFFICIAL_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    RUN_STATE_PATH.write_text(json.dumps({
+        "updated_at": datetime.now().astimezone().isoformat(),
+        "total_requests": total,
+        "persisted_official_results": processed,
+        "technical_failures_in_run": failures,
+        "complete": processed == total and failures == 0
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def process_official_requests(reprocess_demo=False):
+    """Resumable processing command for the 8,000 official requests."""
+
+    all_requests = list(read_all_requests())
+    request_ids = [item["request_id"] for item in all_requests]
+
+    if len(all_requests) != 8000 or len(set(request_ids)) != 8000:
+        raise ValueError("Expected exactly 8,000 unique official request IDs")
+
+    request_id_set = set(request_ids)
+    existing = {
+        item["request_id"]: item
+        for item in list_request_results(include_simulations=False)
+        if item["request_id"] in request_id_set
+    }
+    forced_ids = DEMO_REQUEST_IDS if reprocess_demo else set()
+    failures = []
+
+    OFFICIAL_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    with FinancialAgent() as agent:
+        usage_before = agent.controller.daily_usage()
+
+        for start in range(0, len(all_requests), 25):
+            stable_batch = all_requests[start:start + 25]
+            pending_batch = [
+                item for item in stable_batch
+                if item["request_id"] not in existing
+                or item["request_id"] in forced_ids
+            ]
+            if not pending_batch:
+                continue
+
+            batch_results = process_batch_with_retry(
+                agent,
+                stable_batch,
+                pending_batch
+            )
+            for result in batch_results:
+                if result.get("technical_failure"):
+                    failures.append(result)
+                    continue
+                sanitized = sanitize_result(result)
+                persisted = save_request_result(
+                    sanitized,
+                    is_simulation=False,
+                    replace=sanitized["request_id"] in forced_ids
+                )
+                existing[persisted["request_id"]] = persisted
+
+            processed, _ = write_predictions(request_id_set)
+            write_run_state(len(all_requests), processed, len(failures))
+
+        usage_after = agent.controller.daily_usage()
+
+    with TECHNICAL_FAILURES_PATH.open(
+        "w", encoding="utf-8-sig", newline=""
+    ) as output:
+        writer = csv.DictWriter(
+            output,
+            fieldnames=["request_id", "error"]
+        )
+        writer.writeheader()
+        writer.writerows({
+            "request_id": item["request_id"],
+            "error": item["error"]
+        } for item in failures)
+
+    processed, prediction_path = write_predictions(request_id_set)
+    write_run_state(len(all_requests), processed, len(failures))
+    print(json.dumps({
+        "processed": processed,
+        "technical_failures": len(failures),
+        "api_calls": usage_after - usage_before,
+        "prediction_file": str(prediction_path)
+    }, ensure_ascii=False))
+
+
+def check_demo_cache():
+    requests_by_id = {
+        item["request_id"]: item
+        for item in read_all_requests()
+    }
+    requests = [requests_by_id[item] for item in DEMO_REQUEST_ORDER]
+    with FinancialAgent() as agent:
+        cached = get_cached_interpretations(requests, agent.controller)
+        usage = agent.controller.daily_usage()
+    print(json.dumps({
+        "demo_requests": len(requests),
+        "cached_without_api": cached is not None,
+        "api_usage": usage
+    }, ensure_ascii=False))
+
+
+def validate_final_sample():
+    """Evaluate only the held-out IDs; reference answers are read afterwards."""
+
+    validation_dir = Path("outputs") / "avaliacao_agente" / "validacao_final"
+    split_path = (
+        Path("outputs") / "avaliacao_agente"
+        / "baseline_pre_recuperacao_fornecedor"
+        / "amostra_validacao_final.csv"
+    )
+    reference_path = Path("data") / "raw" / "treino" / "respostas_treino.csv"
+    validation_dir.mkdir(parents=True, exist_ok=True)
+
+    with split_path.open(encoding="utf-8-sig", newline="") as source:
+        validation_ids = [row["id_pedido"] for row in csv.DictReader(source)]
+    if len(validation_ids) != 60 or len(set(validation_ids)) != 60:
+        raise ValueError("Expected exactly 60 unique validation IDs")
+
+    requests_by_id = {
+        item["request_id"]: item
+        for item in read_all_requests()
+    }
+    validation_requests = [requests_by_id[item] for item in validation_ids]
+    records, failures = [], []
+
+    with FinancialAgent() as agent:
+        usage_before = agent.controller.daily_usage()
+        for start in range(0, len(validation_requests), 25):
+            batch = validation_requests[start:start + 25]
+            for result in process_batch_with_retry(agent, batch, batch):
+                if result.get("technical_failure"):
+                    failures.append(result)
+                    continue
+                payment = result["decision"].get("selected_payment") or {}
+                records.append({
+                    "id_pedido": result["request_id"],
+                    "acao_prevista": result["decision"]["action"],
+                    "protocolo_previsto": payment.get("protocolo", ""),
+                    "arquivo_previsto": Path(
+                        payment["source_file"]
+                    ).name if payment.get("source_file") else "",
+                    "justificativa_agente": result["decision"]["reason"],
+                    "tempo_processamento": result["processing_time"]
+                })
+        usage_after = agent.controller.daily_usage()
+
+    with reference_path.open(encoding="utf-8-sig", newline="") as source:
+        reference_by_id = {
+            row["id_pedido"]: row
+            for row in csv.DictReader(source)
+        }
+
+    rows = []
+    for record in records:
+        reference = reference_by_id[record["id_pedido"]]
+        rows.append({**record,
+            "acao_esperada": reference["acao"],
+            "protocolo_esperado": reference["protocolo"],
+            "arquivo_esperado": reference["arquivo"]
+        })
+
+    with (validation_dir / "resultados_validacao_final.csv").open(
+        "w", encoding="utf-8-sig", newline=""
+    ) as output:
+        writer = csv.DictWriter(output, fieldnames=[
+            "id_pedido", "acao_esperada", "acao_prevista",
+            "protocolo_esperado", "protocolo_previsto",
+            "arquivo_esperado", "arquivo_previsto",
+            "justificativa_agente", "tempo_processamento"
+        ])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    actions = ["enviar", "pedir_informacao", "escalar"]
+    matrix = {
+        expected: {predicted: 0 for predicted in actions}
+        for expected in actions
+    }
+    for row in rows:
+        matrix[row["acao_esperada"]][row["acao_prevista"]] += 1
+
+    completed = len(rows)
+    by_action = []
+    for action in actions:
+        true_positive = matrix[action][action]
+        false_positive = sum(
+            matrix[expected][action]
+            for expected in actions if expected != action
+        )
+        false_negative = sum(
+            matrix[action][predicted]
+            for predicted in actions if predicted != action
+        )
+        precision = true_positive / (true_positive + false_positive) if true_positive + false_positive else 0
+        recall = true_positive / (true_positive + false_negative) if true_positive + false_negative else 0
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0
+        by_action.append({
+            "acao": action, "precisao": precision,
+            "recall": recall, "f1": f1
+        })
+
+    protocol_denominator = sum(bool(row["protocolo_esperado"]) for row in rows)
+    file_denominator = sum(bool(row["arquivo_esperado"]) for row in rows)
+    metrics = {
+        "coverage": completed / len(validation_ids),
+        "completed": completed,
+        "technical_failures": len(failures),
+        "accuracy": sum(matrix[action][action] for action in actions) / completed if completed else 0,
+        "f1_macro": sum(item["f1"] for item in by_action) / len(actions),
+        "unsafe_sends": sum(
+            row["acao_prevista"] == "enviar"
+            and row["acao_esperada"] != "enviar"
+            for row in rows
+        ),
+        "incorrect_protocol_sends": sum(
+            row["acao_prevista"] == "enviar"
+            and bool(row["protocolo_esperado"])
+            and row["protocolo_previsto"] != row["protocolo_esperado"]
+            for row in rows
+        ),
+        "incorrect_file_sends": sum(
+            row["acao_prevista"] == "enviar"
+            and bool(row["arquivo_esperado"])
+            and row["arquivo_previsto"] != row["arquivo_esperado"]
+            for row in rows
+        ),
+        "exact_protocol_matches": sum(
+            bool(row["protocolo_esperado"])
+            and row["protocolo_previsto"] == row["protocolo_esperado"]
+            for row in rows
+        ),
+        "protocol_denominator": protocol_denominator,
+        "exact_file_matches": sum(
+            bool(row["arquivo_esperado"])
+            and row["arquivo_previsto"] == row["arquivo_esperado"]
+            for row in rows
+        ),
+        "file_denominator": file_denominator,
+        "api_calls": usage_after - usage_before
+    }
+
+    with (validation_dir / "metricas.json").open("w", encoding="utf-8") as output:
+        json.dump(metrics, output, ensure_ascii=False, indent=2)
+    with (validation_dir / "metricas_por_acao.csv").open(
+        "w", encoding="utf-8-sig", newline=""
+    ) as output:
+        writer = csv.DictWriter(output, fieldnames=["acao", "precisao", "recall", "f1"])
+        writer.writeheader()
+        writer.writerows(by_action)
+    with (validation_dir / "matriz_confusao.csv").open(
+        "w", encoding="utf-8-sig", newline=""
+    ) as output:
+        writer = csv.DictWriter(output, fieldnames=["esperada", *actions])
+        writer.writeheader()
+        for expected in actions:
+            writer.writerow({"esperada": expected, **matrix[expected]})
+    with (validation_dir / "falhas_tecnicas.csv").open(
+        "w", encoding="utf-8-sig", newline=""
+    ) as output:
+        writer = csv.DictWriter(output, fieldnames=["request_id", "error"])
+        writer.writeheader()
+        writer.writerows({
+            "request_id": item["request_id"],
+            "error": item["error"]
+        } for item in failures)
+
+    print(json.dumps(metrics, ensure_ascii=False))
+
+
 if __name__ == "__main__":
-    test_agent()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--process-official", action="store_true")
+    parser.add_argument("--reprocess-demo", action="store_true")
+    parser.add_argument("--check-demo-cache", action="store_true")
+    parser.add_argument("--validate-final", action="store_true")
+    arguments = parser.parse_args()
+
+    if arguments.check_demo_cache:
+        check_demo_cache()
+    elif arguments.validate_final:
+        validate_final_sample()
+    elif arguments.process_official:
+        process_official_requests(
+            reprocess_demo=arguments.reprocess_demo
+        )
+    else:
+        parser.print_help()
