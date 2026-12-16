@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#35116d">
+  <title>Next AI · Finance Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--ink:#21133d;--muted:#766d87;--purple:#6e0ad6;--deep:#2a0a5e;--lime:#a7ed78;--orange:#f17a3d;--paper:#fff;--canvas:#f7f5fc;--line:#e8e1f1;--soft:#f2edfb;--shadow:0 18px 50px rgba(42,10,94,.08);--radius:18px}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.5 Manrope,system-ui,sans-serif}.shell{min-height:100vh}.sidebar{position:fixed;z-index:5;inset:0 auto 0 0;width:252px;display:flex;flex-direction:column;padding:28px 16px 18px;color:#fff;background:#2a0a5e;background:radial-gradient(circle at 4% 2%,#55219d 0,transparent 27%),linear-gradient(160deg,#260852,#35116d 70%,#210642)}.brand{padding:0 12px 28px;border-bottom:1px solid rgba(255,255,255,.12)}.brand__name{font-size:20px;font-weight:800;letter-spacing:-.7px}.brand__name i{color:var(--lime);font-style:normal}.brand__tag{margin-top:3px;color:rgba(255,255,255,.62);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}.nav{display:grid;gap:5px;padding-top:24px}.nav button{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:12px;padding:11px 12px;background:transparent;color:rgba(255,255,255,.67);font:600 13px Manrope;cursor:pointer;text-align:left;transition:.18s}.nav button:hover{color:#fff;background:rgba(255,255,255,.08)}.nav button.active{color:#fff;background:linear-gradient(90deg,rgba(158,93,240,.72),rgba(119,25,214,.72));box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.nav svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8}.environment{margin-top:auto;border:1px solid rgba(255,255,255,.13);border-radius:14px;padding:12px;color:rgba(255,255,255,.68);font-size:11px}.online{display:flex;gap:7px;align-items:center;color:#fff;font-weight:700}.online:before{content:"";width:7px;height:7px;border-radius:99px;background:var(--lime);box-shadow:0 0 0 4px rgba(167,237,120,.12)}.environment p{margin:7px 0 0}.main{max-width:1520px;margin-left:252px;padding:28px 34px 52px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}.crumb{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px;font-weight:700}.crumb b{color:var(--ink)}.crumb span{color:#b8b0c5}.actions{display:flex;gap:10px;align-items:center}.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fff;color:var(--ink);font:700 12px Manrope;cursor:pointer;transition:.18s}.button:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(42,10,94,.1)}.button:disabled{cursor:wait;opacity:.62;transform:none;box-shadow:none}.button.primary{border-color:var(--purple);background:var(--purple);color:#fff}.button svg{width:15px;height:15px}.view{display:none}.view.active{display:block;animation:up .3s ease both}@keyframes up{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}.hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;min-height:194px;padding:30px 32px;border-radius:24px;background:linear-gradient(115deg,#2b095e 0%,#5416aa 55%,#7827d5 100%);color:#fff;box-shadow:0 22px 50px rgba(76,18,150,.2)}.hero:before,.hero:after{position:absolute;content:"";border-radius:50%;pointer-events:none}.hero:before{width:280px;height:280px;right:-70px;top:-145px;border:1px solid rgba(255,255,255,.18)}.hero:after{width:180px;height:180px;right:55px;bottom:-125px;background:radial-gradient(circle,rgba(167,237,120,.38),transparent 68%)}.eyebrow{display:flex;align-items:center;gap:8px;margin:0 0 9px;color:var(--orange);font-size:10px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.eyebrow:before{content:"";width:18px;height:2px;background:currentColor}.hero .eyebrow{color:var(--lime)}.hero h1{max-width:630px;margin:0;font-size:clamp(25px,3vw,38px);line-height:1.13;letter-spacing:-1.5px}.hero p{max-width:570px;margin:12px 0 0;color:rgba(255,255,255,.74);font-size:13px}.hero-meta{position:relative;z-index:1;align-self:end;display:flex;gap:8px;flex-wrap:wrap;justify-content:end}.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:7px 10px;background:rgba(255,255,255,.09);color:#fff;font-size:11px;font-weight:700;backdrop-filter:blur(8px)}.pill:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--lime)}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}.card{border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);box-shadow:0 3px 10px rgba(42,10,94,.02)}.kpi{position:relative;padding:18px;overflow:hidden}.kpi:before{position:absolute;top:0;left:18px;right:18px;height:3px;border-radius:99px;background:var(--purple);content:""}.kpi:nth-child(2):before{background:#77bf45}.kpi:nth-child(3):before{background:var(--orange)}.kpi:nth-child(4):before{background:#4189ed}.kpi-label{margin-top:5px;color:var(--muted);font-size:11px;font-weight:700}.kpi-value{margin-top:6px;font-size:27px;font-weight:800;letter-spacing:-1.2px}.kpi-foot{margin-top:2px;color:#9289a0;font-size:10px}.grid{display:grid;gap:14px}.grid-main{grid-template-columns:minmax(0,1.5fr) minmax(280px,.8fr)}.grid-3{grid-template-columns:repeat(3,1fr)}.panel{padding:22px}.panel-heading{display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:18px}.panel h2{margin:0;font-size:18px;letter-spacing:-.65px}.panel h2 b{color:var(--purple)}.panel h3{margin:0;font-size:14px;letter-spacing:-.25px}.panel p{margin:6px 0 0;color:var(--muted);font-size:12px}.chart-row{margin:14px 0}.chart-label{display:flex;justify-content:space-between;margin-bottom:7px;color:var(--muted);font-size:11px;font-weight:700}.chart-label b{color:var(--ink)}.track{height:9px;overflow:hidden;border-radius:99px;background:#f0edf6}.track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#7540d8,#a856ef)}.insight{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}.insight:last-child{padding-bottom:0;border:0}.icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#efe7ff;color:var(--purple);font-weight:800}.icon.green{background:#edfae4;color:#4d9320}.icon.orange{background:#fff0e7;color:#cb5b20}.icon.blue{background:#e9f2ff;color:#2d75d7}.insight h3{font-size:12px}.insight p{margin-top:2px;font-size:11px}.section-head{margin:8px 0 18px}.section-head h1{margin:0;font-size:27px;letter-spacing:-1px}.section-head h1 span{color:var(--purple)}.toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 14px}.search{flex:1 1 230px;position:relative}.search svg{position:absolute;left:12px;top:50%;width:15px;transform:translateY(-50%);stroke:#90869e;fill:none}.field{height:39px;width:100%;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);font:600 12px Manrope;outline:none}.search .field{padding-left:35px}.field:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(110,10,214,.09)}.badge{display:inline-flex;border-radius:999px;padding:4px 8px;background:#f1eaff;color:var(--purple);font-size:10px;font-weight:800}.badge.green{background:#e8f8dd;color:#44871d}.badge.orange{background:#fff0e6;color:#c85b21}.badge.blue{background:#e8f2ff;color:#2e71cd}.table-wrap{overflow:auto}.table{width:100%;border-collapse:collapse;min-width:600px}.table th,.table td{padding:13px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;font-size:11px}.table th{color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:9px}.table td:first-child,.table th:first-child{padding-left:0}.table td:last-child,.table th:last-child{padding-right:0}.link{border:0;padding:0;background:transparent;color:var(--purple);font:800 11px Manrope;cursor:pointer}.empty{padding:30px 8px;color:var(--muted);text-align:center;font-size:12px}.request-detail{margin-top:14px;padding:18px;min-height:100px}.request-detail h3{margin:0 0 5px;font-size:13px}.request-detail p{margin:4px 0;color:var(--muted);font-size:12px;white-space:pre-wrap}.detail-list{display:grid;gap:8px;margin-top:12px}.detail-list div{padding:9px 10px;border-radius:9px;background:var(--soft);font-size:11px}.detail-list b{display:block;margin-bottom:2px;color:var(--deep)}.chat{display:flex;flex-direction:column;gap:10px;min-height:250px;max-height:365px;overflow:auto;padding:5px 2px}.message{max-width:78%;padding:10px 13px;border-radius:13px;background:var(--soft);font-size:12px;white-space:pre-wrap}.message.me{align-self:flex-end;background:var(--deep);color:#fff;border-bottom-right-radius:3px}.message.ai{border-bottom-left-radius:3px}.composer{display:flex;gap:8px;margin-top:15px}.composer .field{flex:1}.quality-card{padding:20px}.quality-card .icon{margin-bottom:14px}.quality-card h3{font-size:13px}.quality-card p{font-size:11px}.flow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:16px}.flow span{border-radius:99px;padding:7px 11px;background:var(--soft);color:var(--deep);font-size:11px;font-weight:800}.flow b{color:var(--orange)}.notice{min-height:18px;color:var(--muted);font-size:11px;font-weight:700}.notice.error{color:#bc3f22}.loader{display:inline-flex;align-items:center;gap:6px}.loader:before{content:"";width:11px;height:11px;border:2px solid #d9c8f2;border-top-color:var(--purple);border-radius:50%;animation:spin .7s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.pager{display:flex;align-items:center;justify-content:flex-end;gap:9px;padding-top:14px;color:var(--muted);font-size:11px;font-weight:700}@media(max-width:1040px){.sidebar{position:sticky;top:0;width:100%;height:auto;flex-direction:row;align-items:center;padding:12px 18px;overflow:auto}.brand{flex:none;padding:0;border:0}.brand__tag,.environment{display:none}.nav{display:flex;flex:1;padding:0 0 0 20px;gap:4px}.nav button{width:auto;white-space:nowrap;padding:8px 10px}.main{margin-left:0;padding:24px}.grid-main{grid-template-columns:1fr}.hero{min-height:0}}@media(max-width:700px){.sidebar{align-items:flex-start}.brand__name{font-size:17px}.nav{padding-left:14px}.nav button svg{display:none}.main{padding:18px}.topbar{margin-bottom:18px}.hero{display:block;padding:25px 22px;border-radius:19px}.hero-meta{justify-content:start;margin-top:18px}.kpis,.grid-3{grid-template-columns:repeat(2,1fr)}.kpi{padding:14px}.kpi-value{font-size:22px}.section-head h1{font-size:23px}.panel{padding:17px}.composer{align-items:stretch}.composer .button{padding:10px}}@media(max-width:420px){.nav button{font-size:11px;padding:7px}.kpis,.grid-3{grid-template-columns:1fr}.actions .button{padding:9px 11px}.hero h1{font-size:26px}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand__name">Next <i>AI</i></div><div class="brand__tag">Finance intelligence</div></div>
+      <nav class="nav" aria-label="Navegação principal">
+        <button class="active" data-view="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Visão geral</button>
+        <button data-view="assistant"><svg viewBox="0 0 24 24"><path d="M20 11.5a8.4 8.4 0 0 1-9 8.4 9.5 9.5 0 0 1-3.3-.9L4 20l1-3.2A8 8 0 1 1 20 11.5Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>Assistente IA</button>
+        <button data-view="requests"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M16 3v4h4M8 12h8M8 16h6"/></svg>Central de solicitações</button>
+        <button data-view="quality"><svg viewBox="0 0 24 24"><path d="m4 19 5-6 4 3 7-9"/><path d="M17 7h3v3"/></svg>Data Quality Radar</button>
+        <button data-view="audit"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 5 3 8.1 7 10 4-1.9 7-5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Auditoria e segurança</button>
+      </nav>
+      <div class="environment"><div class="online">Protótipo local</div><p>Dados sintéticos · Grupo OLX</p><p id="sessionCount">0 pedidos nesta sessão</p></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div class="crumb"><span>Next AI</span><span>/</span><b id="crumb">Visão geral</b></div><div class="actions"><span id="notice" class="notice" role="status"></span><button class="button primary" id="demo">Carregar demonstração</button></div></header>
+      <section class="view active" id="overview">
+        <div class="hero"><div><div class="eyebrow">Next AI · Grupo OLX</div><h1>Inteligência que move o financeiro.</h1><p>Atendimento automatizado, decisões rastreáveis e dados confiáveis — no mesmo lugar.</p></div><div class="hero-meta"><span class="pill">Base atualizada</span><span class="pill">Ambiente seguro</span></div></div>
+        <div class="kpis"><article class="card kpi"><div class="kpi-label">Solicitações recebidas</div><div class="kpi-value" id="totalRequests">—</div><div class="kpi-foot">Base carregada pelo projeto</div></article><article class="card kpi"><div class="kpi-label">Registros consolidados</div><div class="kpi-value" id="totalPayments">—</div><div class="kpi-foot" id="paymentsFoot">Dados únicos e normalizados</div></article><article class="card kpi"><div class="kpi-label">Campos recuperados</div><div class="kpi-value" id="recovered">—</div><div class="kpi-foot">Após enriquecimento da base</div></article><article class="card kpi"><div class="kpi-label">Envios autorizados</div><div class="kpi-value" id="rate">—</div><div class="kpi-foot">Considera pedidos processados nesta sessão</div></article></div>
+        <div class="grid grid-main"><article class="card panel"><div class="panel-heading"><div><div class="eyebrow">Panorama operacional</div><h2>Solicitações por <b>canal</b></h2></div><span class="badge" id="channelsTotal">—</span></div><div id="channels"></div></article><article class="card panel"><div class="eyebrow">Inteligência operacional</div><div class="insight"><div class="icon green">↗</div><div><h3>Eficiência</h3><p><b id="redundantCount">—</b> registros redundantes consolidados, reduzindo duplicidades na busca.</p></div></div><div class="insight"><div class="icon blue">✓</div><div><h3>Qualidade</h3><p><b id="additionalValid">—</b> registros adicionais validados após o enriquecimento da base.</p></div></div><div class="insight"><div class="icon orange">!</div><div><h3>Prevenção de riscos</h3><p><b id="reviewRequired">—</b> grupos com divergências nos dados de destino identificados para revisão.</p></div></div></article></div>
+        <article class="card panel" style="margin-top:14px"><div class="panel-heading"><div><div class="eyebrow">Decisões</div><h2>Distribuição das <b>decisões</b></h2></div></div><div id="decisions"></div></article>
+      </section>
+      <section class="view" id="assistant"><div class="section-head"><div class="eyebrow">Assistente IA</div><h1>Descreva o pedido <span>como ele chegou</span></h1></div><article class="card panel"><div class="toolbar"><select class="field" style="max-width:310px" id="requester"><option value="">Carregando solicitantes…</option></select></div><div class="chat" id="chat"><div class="message ai">Olá! Selecione um solicitante e descreva o pedido. A resposta será gerada pelo agente.</div></div><div class="composer"><input class="field" id="messageInput" placeholder="Ex.: preciso do comprovante de um pagamento de março"><button class="button primary" id="send">Enviar</button></div></article><article class="card request-detail" id="chatDetail"><h3>Trilha da decisão</h3><p>Os critérios, a permissão e a recomendação aparecerão aqui.</p></article></section>
+      <section class="view" id="requests"><div class="section-head"><div class="eyebrow">Central de solicitações</div><h1>Fila de <span>pedidos</span></h1></div><div class="toolbar"><div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><input class="field" id="search" placeholder="Buscar pedido ou solicitante"></div><select class="field" style="width:140px" id="channelFilter"><option value="">Todos os canais</option><option value="csv">CSV</option><option value="slack">Slack</option><option value="email">E-mail</option></select><select class="field" style="width:160px" id="statusFilter"><option value="">Todos os status</option><option value="pendente">Pendente</option><option value="enviar">Enviar</option><option value="pedir_informacao">Pedir informação</option><option value="escalar">Escalar</option></select></div><article class="card panel table-wrap"><table class="table"><thead><tr><th>Pedido</th><th>Canal</th><th>Solicitante</th><th>Status</th><th>Recebido</th></tr></thead><tbody id="requestsTable"></tbody></table><div class="pager"><button class="button" id="previousPage">Anterior</button><span id="pageInfo"></span><button class="button" id="nextPage">Próxima</button></div></article><article class="card request-detail" id="requestDetail"><h3>Selecione um pedido</h3><p>A análise, as regras aplicadas e o próximo passo aparecerão aqui.</p></article></section>
+      <section class="view" id="quality"><div class="section-head"><div class="eyebrow">Data Quality Radar</div><h1>Qualidade da <span>base</span></h1></div><div class="kpis"><article class="card kpi"><div class="kpi-label">Registros originais</div><div class="kpi-value" id="originalRecords">—</div><div class="kpi-foot">Base de origem</div></article><article class="card kpi"><div class="kpi-label">Extraídos estruturalmente</div><div class="kpi-value" id="extractedRecords">—</div><div class="kpi-foot" id="extractionRate">Taxa de extração: —</div></article><article class="card kpi"><div class="kpi-label">Válidos antes do enriquecimento</div><div class="kpi-value" id="validBefore">—</div><div class="kpi-foot">Mesmo denominador da evolução</div></article><article class="card kpi"><div class="kpi-label">Válidos após o enriquecimento</div><div class="kpi-value" id="validAfter">—</div><div class="kpi-foot" id="enrichmentFoot">Campos e registros recuperados: —</div></article></div><div class="grid grid-3"><article class="card quality-card"><div class="icon blue">▤</div><h3>Problemas nos arquivos</h3><p>Layout, codificação e campos vazios, como centro de custo ausente.</p></article><article class="card quality-card"><div class="icon orange">?</div><h3>Problemas nas solicitações</h3><p>Dados ausentes ou ambíguos informados pelo solicitante.</p></article><article class="card quality-card"><div class="icon green">≡</div><h3>Registros duplicados</h3><p>O mesmo pagamento em formatos diferentes foi identificado e consolidado.</p></article></div><div class="grid grid-main" style="margin-top:14px"><article class="card panel"><div class="panel-heading"><h3>Evolução da qualidade</h3></div><div id="qualityBars"></div></article><article class="card panel"><div class="panel-heading"><h3>Validação após consolidação</h3></div><div id="validationBars"></div></article></div></section>
+      <section class="view" id="audit"><div class="section-head"><div class="eyebrow">Auditoria e segurança</div><h1>Trilha de <span>decisões</span></h1></div><article class="card flow"><span>Pedido recebido</span><b>→</b><span>Regras</span><b>→</b><span>Permissão</span><b>→</b><span>Decisão + motivo</span></article><article class="card panel table-wrap" style="margin-top:14px"><table class="table"><thead><tr><th>Pedido</th><th>Área</th><th>Decisão</th><th>Regra</th></tr></thead><tbody id="auditTable"></tbody></table></article><article class="card request-detail" id="auditDetail"><h3>Selecione uma decisão</h3><p>Consulte a justificativa e os critérios utilizados para cada pedido.</p></article></section>
+    </main>
+  </div>
+  <script>
+    const $ = id => document.getElementById(id);
+    const number = value => new Intl.NumberFormat('pt-BR').format(Number(value || 0));
+    const actionLabels = { enviar: 'Enviar', pedir_informacao: 'Pedir informação', escalar: 'Escalar', pendente: 'Pendente' };
+    const channelLabels = { csv: 'CSV', slack: 'Slack', email: 'E-mail', simulacao: 'Simulação' };
+    const validationLabels = { valid: 'Válidos', with_warnings: 'Com alertas', with_errors: 'Com erros' };
+    const ruleLabels = { 1: 'Folha de pagamento', 2: 'Área dona do centro de custo', 3: 'Mais de um pagamento possível', 4: 'Dados bancários', 5: 'Sem comprovante', 6: 'Informação mínima' };
+    const actionClass = action => action === 'enviar' ? 'green' : action === 'escalar' ? 'orange' : action === 'pedir_informacao' ? 'blue' : '';
+    let requests = [];
+    let page = 0;
+    const pageSize = 25;
+
+    async function api(path, payload) {
+      const options = payload === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) };
+      const response = await fetch(path, options);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.');
+      return data;
+    }
+
+    function text(tag, value, className) {
+      const node = document.createElement(tag);
+      node.textContent = value == null || value === '' ? '—' : String(value);
+      if (className) node.className = className;
+      return node;
+    }
+
+    function setNotice(message, isError = false, loading = false) {
+      const notice = $('notice');
+      notice.textContent = message || '';
+      notice.className = `notice${isError ? ' error' : ''}${loading ? ' loader' : ''}`;
+    }
+
+    function chart(id, items, denominator) {
+      const root = $(id);
+      root.replaceChildren();
+      const total = denominator || items.reduce((sum, item) => sum + Number(item.value || 0), 0);
+      if (!total) { root.append(text('p', 'Nenhuma decisão registrada ainda.', 'empty')); return; }
+      items.forEach(item => {
+        const value = Number(item.value || 0);
+        const row = document.createElement('div'); row.className = 'chart-row';
+        const label = document.createElement('div'); label.className = 'chart-label';
+        label.append(text('span', item.label), text('b', `${number(value)} · ${(value / total * 100).toFixed(1).replace('.', ',')}%`));
+        const track = document.createElement('div'); track.className = 'track';
+        const fill = document.createElement('i'); fill.style.width = `${Math.max(0, Math.min(100, value / total * 100))}%`;
+        if (item.color) fill.style.background = item.color;
+        track.append(fill); row.append(label, track); root.append(row);
+      });
+    }
+
+    function ruleText(rule) { return rule ? `Regra ${rule} · ${ruleLabels[rule] || 'Política de atendimento'}` : 'Sem regra específica'; }
+    function formatDate(value) { const date = new Date(value); return Number.isNaN(date.valueOf()) ? (value || '—') : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date); }
+
+    function appendField(root, label, value) {
+      const item = document.createElement('div'); item.append(text('b', label), text('span', Array.isArray(value) ? value.join(', ') : value)); root.append(item);
+    }
+
+    function renderResult(root, result, title) {
+      root.replaceChildren();
+      root.append(text('h3', title || `${actionLabels[result.action] || result.action} · ${result.request_id}`));
+      const badge = text('span', actionLabels[result.action] || result.action, `badge ${actionClass(result.action)}`); root.append(badge);
+      root.append(text('p', result.reason));
+      root.append(text('p', result.response));
+      const details = document.createElement('div'); details.className = 'detail-list';
+      appendField(details, 'Área do solicitante', result.area || 'Não identificada');
+      appendField(details, 'Regra aplicada', ruleText(result.rule));
+      appendField(details, 'Quantidade de candidatos', number(result.candidate_count));
+      appendField(details, 'Critérios de busca', (result.criteria || []).join(', ') || 'Nenhum critério suficiente');
+      const interpretation = Object.entries(result.interpretation || {}).filter(([key, value]) => value !== null && value !== '' && value !== false && !['request_id', 'uncertainties', 'interpretation_issues', 'extraction_issues', 'extraction_conflicts'].includes(key)).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`);
+      appendField(details, 'Campos interpretados', interpretation.join(' · ') || 'Nenhum campo estruturado');
+      if (result.payment) appendField(details, 'Comprovante autorizado', `Protocolo ${result.payment.protocol} · ${result.payment.supplier} · ${result.payment.date} · ${result.payment.source_file}`);
+      root.append(details);
+    }
+
+    function renderDashboard(data) {
+      const quality = data.quality || {};
+      $('totalRequests').textContent = number(data.total_requests);
+      $('totalPayments').textContent = number(data.total_payments);
+      $('paymentsFoot').textContent = `${number(quality.redundant_records)} redundâncias consolidadas`;
+      $('recovered').textContent = number(quality.recovered_fields);
+      $('rate').textContent = data.authorized_rate == null ? '—' : `${String(data.authorized_rate).replace('.', ',')}%`;
+      $('sessionCount').textContent = `${number(data.processed_requests)} ${Number(data.processed_requests) === 1 ? 'pedido processado' : 'pedidos processados'} nesta sessão`;
+      $('channelsTotal').textContent = `${number(data.total_requests)} no total`;
+      $('redundantCount').textContent = number(quality.redundant_records);
+      $('additionalValid').textContent = number(quality.additional_valid);
+      $('reviewRequired').textContent = number(quality.review_required);
+      $('originalRecords').textContent = number(quality.original_records);
+      $('extractedRecords').textContent = number(quality.extracted_records);
+      $('extractionRate').textContent = `Taxa de extração: ${String(quality.extraction_rate || 0).replace('.', ',')}%`;
+      $('validBefore').textContent = number(quality.valid_before);
+      $('validAfter').textContent = number(quality.valid_after);
+      $('enrichmentFoot').textContent = `${number(quality.recovered_fields)} campos recuperados · ${number(quality.additional_valid)} adicionais válidos`;
+      chart('channels', Object.entries(data.channels || {}).map(([key, value]) => ({ label: channelLabels[key] || key, value })));
+      chart('decisions', Object.entries(data.decisions || {}).map(([key, value]) => ({ label: actionLabels[key] || key, value, color: key === 'pedir_informacao' ? 'linear-gradient(90deg,#438bf0,#72adff)' : key === 'escalar' ? 'linear-gradient(90deg,#ef8a4b,#f5b181)' : '' })));
+      chart('qualityBars', [{ label: 'Válidos antes do enriquecimento', value: quality.valid_before }, { label: 'Válidos após o enriquecimento', value: quality.valid_after }], quality.extracted_records);
+      chart('validationBars', Object.entries(data.validation || {}).map(([key, value]) => ({ label: validationLabels[key] || key, value, color: key === 'with_warnings' ? 'linear-gradient(90deg,#ef8a4b,#f5b181)' : key === 'with_errors' ? 'linear-gradient(90deg,#e35b68,#ed8d96)' : '' })));
+    }
+
+    function filteredRequests() {
+      const term = $('search').value.trim().toLocaleLowerCase('pt-BR');
+      const channel = $('channelFilter').value; const status = $('statusFilter').value;
+      return requests.filter(item => (!term || `${item.request_id} ${item.requester}`.toLocaleLowerCase('pt-BR').includes(term)) && (!channel || item.channel === channel) && (!status || item.status === status));
+    }
+
+    function renderRequests() {
+      const all = filteredRequests(); const pages = Math.max(1, Math.ceil(all.length / pageSize)); page = Math.min(page, pages - 1);
+      const tbody = $('requestsTable'); tbody.replaceChildren();
+      all.slice(page * pageSize, (page + 1) * pageSize).forEach(item => {
+        const tr = document.createElement('tr'); const idCell = document.createElement('td');
+        const button = text('button', item.request_id, 'link'); button.onclick = () => openRequest(item.request_id); idCell.append(button);
+        const status = text('span', actionLabels[item.status] || item.status, `badge ${actionClass(item.status)}`);
+        tr.append(idCell, text('td', channelLabels[item.channel] || item.channel), text('td', item.requester), (() => { const cell = document.createElement('td'); cell.append(status); return cell; })(), text('td', formatDate(item.requested_at))); tbody.append(tr);
+      });
+      if (!all.length) { const row = document.createElement('tr'); const cell = text('td', 'Nenhum pedido encontrado com esses filtros.', 'empty'); cell.colSpan = 5; row.append(cell); tbody.append(row); }
+      $('pageInfo').textContent = `${page + 1}/${pages} · ${number(all.length)} pedidos`;
+      $('previousPage').disabled = page === 0; $('nextPage').disabled = page >= pages - 1;
+    }
+
+    async function openRequest(requestId) {
+      try {
+        setNotice('Carregando pedido…', false, true); const item = await api(`/api/requests/${encodeURIComponent(requestId)}`); const root = $('requestDetail'); root.replaceChildren();
+        root.append(text('h3', `${item.request_id} · ${item.requester}`), text('p', item.text));
+        if (item.result) { const resultRoot = document.createElement('div'); resultRoot.style.marginTop = '12px'; root.append(resultRoot); renderResult(resultRoot, item.result, `Decisão · ${actionLabels[item.result.action] || item.result.action}`); }
+        else { const process = text('button', 'Processar pedido', 'button primary'); process.onclick = () => processRequest(item.request_id, process); root.append(process); }
+      } catch (error) { setNotice(error.message, true); } finally { if (!$('notice').classList.contains('error')) setNotice(''); }
+    }
+
+    async function processRequest(requestId, button) {
+      button.disabled = true; setNotice('Processando pedido…', false, true);
+      try { await api('/api/process', { request_id: requestId }); await refreshAll(); await openRequest(requestId); setNotice('Pedido processado.'); }
+      catch (error) { setNotice(error.message, true); } finally { button.disabled = false; }
+    }
+
+    async function loadRequesters() {
+      const people = await api('/api/requesters'); const select = $('requester'); select.replaceChildren(text('option', 'Selecione um solicitante'));
+      select.firstChild.value = '';
+      people.forEach(person => { const option = text('option', `${person.name}${person.area ? ` · ${person.area}` : ''}`); option.value = person.email; select.append(option); });
+    }
+
+    function renderAudit(entries) {
+      const tbody = $('auditTable'); tbody.replaceChildren();
+      if (!entries.length) { const row = document.createElement('tr'); const cell = text('td', 'Nenhuma decisão processada nesta sessão.', 'empty'); cell.colSpan = 4; row.append(cell); tbody.append(row); return; }
+      entries.forEach(result => { const tr = document.createElement('tr'); const cell = document.createElement('td'); const button = text('button', result.request_id, 'link'); button.onclick = () => renderResult($('auditDetail'), result, `Decisão · ${result.request_id}`); cell.append(button); const decision = document.createElement('td'); decision.append(text('span', actionLabels[result.action] || result.action, `badge ${actionClass(result.action)}`)); tr.append(cell, text('td', result.area || 'Não identificada'), decision, text('td', ruleText(result.rule))); tbody.append(tr); });
+    }
+
+    async function refreshAll() {
+      const [dashboard, queue, audit] = await Promise.all([api('/api/dashboard'), api('/api/requests'), api('/api/audit')]); requests = queue; renderDashboard(dashboard); renderRequests(); renderAudit(audit);
+    }
+
+    async function sendMessage() {
+      const input = $('messageInput'); const message = input.value.trim(); const email = $('requester').value;
+      if (!message || !email) { setNotice('Selecione o solicitante e informe a solicitação.', true); return; }
+      const outgoing = text('div', message, 'message me'); $('chat').append(outgoing); input.value = ''; $('send').disabled = true; setNotice('Consultando o agente…', false, true);
+      try { const result = await api('/api/chat', { text: message, email }); const reply = text('div', result.response, 'message ai'); $('chat').append(reply); $('chat').scrollTop = $('chat').scrollHeight; renderResult($('chatDetail'), result, `Decisão · ${actionLabels[result.action] || result.action}`); await refreshAll(); setNotice('Resposta recebida.'); }
+      catch (error) { setNotice(error.message, true); } finally { $('send').disabled = false; }
+    }
+
+    document.querySelectorAll('.nav button').forEach(button => button.onclick = () => { document.querySelectorAll('.nav button').forEach(item => item.classList.remove('active')); document.querySelectorAll('.view').forEach(item => item.classList.remove('active')); button.classList.add('active'); $(button.dataset.view).classList.add('active'); $('crumb').textContent = button.textContent.trim(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    ['search', 'channelFilter', 'statusFilter'].forEach(id => $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { page = 0; renderRequests(); }));
+    $('previousPage').onclick = () => { page--; renderRequests(); }; $('nextPage').onclick = () => { page++; renderRequests(); };
+    $('send').onclick = sendMessage; $('messageInput').addEventListener('keydown', event => { if (event.key === 'Enter') sendMessage(); });
+    $('demo').onclick = async () => { const button = $('demo'); button.disabled = true; setNotice('Carregando os cinco cenários de demonstração…', false, true); try { const result = await api('/api/demo', {}); await refreshAll(); setNotice(`${result.message} ${result.processed} pedidos processados.`); } catch (error) { setNotice(error.message, true); } finally { button.disabled = false; } };
+    Promise.all([refreshAll(), loadRequesters()]).catch(error => setNotice(`Falha ao carregar a interface: ${error.message}`, true));
+  </script>
+</body>
+</html>

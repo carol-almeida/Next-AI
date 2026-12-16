@@ -16,6 +16,164 @@ DATABASE_PATH = (
 )
 
 
+def initialize_results_database(connection):
+    """Create the persistent, sanitized decision store."""
+
+    connection.executescript("""
+        CREATE TABLE IF NOT EXISTS request_results (
+            request_id TEXT PRIMARY KEY,
+            is_simulation INTEGER NOT NULL DEFAULT 0,
+            channel TEXT NOT NULL,
+            area TEXT,
+            interpretation_json TEXT NOT NULL,
+            criteria_json TEXT NOT NULL,
+            candidate_count INTEGER NOT NULL,
+            action TEXT NOT NULL,
+            rule INTEGER,
+            reason TEXT NOT NULL,
+            protocol TEXT,
+            source_file TEXT,
+            payment_json TEXT,
+            response TEXT NOT NULL,
+            processing_time REAL,
+            processed_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_request_results_official
+        ON request_results(is_simulation, processed_at);
+
+        CREATE INDEX IF NOT EXISTS idx_request_results_action
+        ON request_results(action);
+    """)
+
+
+def create_results_connection():
+    """Open the existing SQLite database for result persistence."""
+
+    connection = sqlite3.connect(DATABASE_PATH, timeout=30)
+    connection.row_factory = sqlite3.Row
+    initialize_results_database(connection)
+    connection.commit()
+
+    return connection
+
+
+def _deserialize_result(row):
+    if row is None:
+        return None
+
+    return {
+        "request_id": row["request_id"],
+        "is_simulation": bool(row["is_simulation"]),
+        "channel": row["channel"],
+        "area": row["area"],
+        "action": row["action"],
+        "reason": row["reason"],
+        "rule": row["rule"],
+        "response": row["response"],
+        "candidate_count": row["candidate_count"],
+        "interpretation": json.loads(row["interpretation_json"]),
+        "criteria": json.loads(row["criteria_json"]),
+        "processing_time": row["processing_time"],
+        "processed_at": row["processed_at"],
+        "payment": json.loads(row["payment_json"]) if row["payment_json"] else None
+    }
+
+
+def save_request_result(result: dict, is_simulation: bool) -> dict:
+    """Persist one sanitized result and never duplicate its request ID."""
+
+    payment = result.get("payment")
+    processed_at = result.get("processed_at")
+
+    if processed_at is None:
+        from datetime import datetime
+
+        processed_at = datetime.now().astimezone().isoformat()
+
+    connection = create_results_connection()
+
+    try:
+        connection.execute("""
+            INSERT INTO request_results (
+                request_id, is_simulation, channel, area,
+                interpretation_json, criteria_json, candidate_count,
+                action, rule, reason, protocol, source_file,
+                payment_json, response, processing_time, processed_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(request_id) DO NOTHING
+        """, (
+            result["request_id"], int(is_simulation), result["channel"],
+            result.get("area"),
+            json.dumps(result.get("interpretation", {}), ensure_ascii=False),
+            json.dumps(result.get("criteria", []), ensure_ascii=False),
+            result.get("candidate_count", 0), result["action"], result.get("rule"),
+            result["reason"], payment.get("protocol") if payment else None,
+            payment.get("source_file") if payment else None,
+            json.dumps(payment, ensure_ascii=False) if payment else None,
+            result["response"], result.get("processing_time"), processed_at
+        ))
+        connection.commit()
+        row = connection.execute("SELECT * FROM request_results WHERE request_id = ?", (result["request_id"],)).fetchone()
+        return _deserialize_result(row)
+    finally:
+        connection.close()
+
+
+def get_request_result(request_id: str):
+    connection = create_results_connection()
+
+    try:
+        row = connection.execute("SELECT * FROM request_results WHERE request_id = ?", (request_id,)).fetchone()
+        return _deserialize_result(row)
+    finally:
+        connection.close()
+
+
+def get_request_actions() -> dict:
+    """Return persisted statuses for official requests only."""
+
+    connection = create_results_connection()
+
+    try:
+        rows = connection.execute("SELECT request_id, action FROM request_results WHERE is_simulation = 0").fetchall()
+        return {row["request_id"]: row["action"] for row in rows}
+    finally:
+        connection.close()
+
+
+def get_result_summary() -> dict:
+    """Summarize official decisions without loading stored JSON payloads."""
+
+    connection = create_results_connection()
+
+    try:
+        rows = connection.execute("""
+            SELECT action, COUNT(*) AS total
+            FROM request_results
+            WHERE is_simulation = 0
+            GROUP BY action
+        """).fetchall()
+        decisions = {row["action"]: row["total"] for row in rows}
+        return {"processed": sum(decisions.values()), "decisions": decisions}
+    finally:
+        connection.close()
+
+
+def list_request_results(include_simulations: bool = False) -> list[dict]:
+    connection = create_results_connection()
+
+    try:
+        query = "SELECT * FROM request_results"
+        if not include_simulations:
+            query += " WHERE is_simulation = 0"
+        query += " ORDER BY processed_at DESC"
+        return [_deserialize_result(row) for row in connection.execute(query).fetchall()]
+    finally:
+        connection.close()
+
+
 def serialize_record(record: dict) -> str:
 
     return json.dumps(
